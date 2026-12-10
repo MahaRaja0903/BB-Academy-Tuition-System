@@ -1,0 +1,66 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "size",
+  "status",
+  "given_date",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Item",
+   "options": "Uniform\nGame Card\nBag\nFile",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "size",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Size"
+  },
+  {
+   "columns": 2,
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "\nGiven\nNot Given"
+  },
+  {
+   "columns": 2,
+   "fieldname": "given_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Given Date"
+  },
+  {
+   "columns": 2,
+   "fieldname": "remarks",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Remarks"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-10 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "BB Academy",
+ "name": "Student Kit Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

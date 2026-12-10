@@ -58,6 +58,9 @@
   "edit_fee_amount",
   "reason_for_discounting_starting_amount",
   "reason_for_discounting_monthly_fees",
+  "kit_checklist_section",
+  "kit_checklist_html",
+  "kit_items",
   "fees_details_section",
   "is_yearly_payment",
   "auto_calculate_yearly_payment",
@@ -501,13 +504,30 @@
    "fieldtype": "Date",
    "label": "Yearly Payment Due Date",
    "mandatory_depends_on": "eval:doc.is_yearly_payment && flt(doc.yearly_fees_paid_amount) < flt(doc.total_year_payment_amount)"
+  },
+  {
+   "fieldname": "kit_checklist_section",
+   "fieldtype": "Section Break",
+   "label": "Kit Checklist"
+  },
+  {
+   "fieldname": "kit_checklist_html",
+   "fieldtype": "HTML",
+   "label": "Kit Checklist"
+  },
+  {
+   "fieldname": "kit_items",
+   "fieldtype": "Table",
+   "hidden": 1,
+   "label": "Kit Items",
+   "options": "Student Kit Item"
   }
  ],
  "image_field": "image",
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-21 16:30:00.000000",
+ "modified": "2026-12-10 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB Academy",
  "name": "Student Admission Form",

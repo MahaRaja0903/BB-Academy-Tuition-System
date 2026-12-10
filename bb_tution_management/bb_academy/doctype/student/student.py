@@ -8,6 +8,10 @@ from frappe.utils import flt, getdate
 
 from bb_tution_management.bb_academy.doctype.fee_structure.fee_structure import get_monthly_fee
 from bb_tution_management.bb_academy.doctype.fee_invoice.fee_invoice import update_student_totals
+from bb_tution_management.bb_academy.doctype.student_kit_item.student_kit_item import (
+	ensure_kit_rows,
+	normalise_kit_rows,
+)
 
 
 MONTH_NAMES = [
@@ -41,6 +45,8 @@ class Student(Document):
 		self.update_scholarship_payment_details()
 		self.validate_map_coordinates()
 		self.set_preferred_whatsapp_number()
+		ensure_kit_rows(self)
+		normalise_kit_rows(self)
 		update_student_totals(self)
 
 	def validate_map_coordinates(self):

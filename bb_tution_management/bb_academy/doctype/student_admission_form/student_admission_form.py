@@ -24,6 +24,11 @@ from bb_tution_management.bb_academy.doctype.fee_structure.fee_structure import 
 	get_monthly_fee as get_fee_structure_monthly_fee,
 )
 from bb_tution_management.bb_tution_management.doctype.group.group import get_groups_for_standard
+from bb_tution_management.bb_academy.doctype.student_kit_item.student_kit_item import (
+	ensure_kit_rows,
+	normalise_kit_rows,
+	validate_kit_complete,
+)
 
 # A Group (Science / Commerce / Bio Maths ...) only applies to higher standards.
 # Standards with academic_order above this are the ones that carry Groups.
@@ -77,6 +82,8 @@ class StudentAdmissionForm(Document):
 		self.set_fee_row_amounts()
 		self.validate_admission_number()
 		self.validate_discount_amount()
+		ensure_kit_rows(self)
+		normalise_kit_rows(self)
 
 	def set_date_of_joining(self):
 		"""Take the enquiry's Expected Joining Date, else the Application Date --
@@ -188,6 +195,7 @@ class StudentAdmissionForm(Document):
 			frappe.throw(_("Fees Due Date is required before submission."))
 		self.validate_payment_method()
 		self.validate_fees_paid()
+		validate_kit_complete(self)
 
 		if not self.is_yearly_payment:
 			for row in self.get("fees__invoice_details"):
@@ -450,7 +458,19 @@ class StudentAdmissionForm(Document):
 				"yearly_fees_amount": self.total_year_payment_amount if self.is_yearly_payment else 0,
 				"yearly_fees_pending_amount": flt(self.total_year_payment_amount) if self.is_yearly_payment else 0,
 				"yearly_fees_auto_calculated": 1 if self.is_yearly_payment and self.auto_calculate_yearly_payment else 0,
-				"status": "Active"
+				"status": "Active",
+				# Items not handed over at admission stay "Not Given" on the
+				# Student, where staff mark them Given once they are issued.
+				"kit_items": [
+					{
+						"item": row.item,
+						"size": row.size,
+						"status": row.status,
+						"given_date": row.given_date,
+						"remarks": row.remarks,
+					}
+					for row in self.get("kit_items")
+				],
 			})
 
 			# The Student re-derives both fees on validate, and on a brand-new

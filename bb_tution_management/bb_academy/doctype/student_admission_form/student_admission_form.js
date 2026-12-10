@@ -293,3 +293,10 @@ function calculate_total_paid(frm) {
 	}
 	frm.set_value('fees_paid_amount', total);
 }
+
+// ── Kit Checklist (Uniform / Game Card / Bag / File) ───────────────────
+frappe.ui.form.on("Student Admission Form", {
+	refresh(frm) {
+		frappe.require("/assets/bb_tution_management/js/kit_checklist.js", () => bb_kit_checklist.render(frm));
+	},
+});

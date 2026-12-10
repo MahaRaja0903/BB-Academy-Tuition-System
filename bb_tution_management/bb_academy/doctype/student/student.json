@@ -37,6 +37,9 @@
   "skills_any",
   "column_break_epmc",
   "achievement",
+  "kit_checklist_section",
+  "kit_checklist_html",
+  "kit_items",
   "section_break_zaum",
   "attendance_batch_set",
   "attendance_batch",
@@ -610,6 +613,23 @@
    "fieldtype": "Check",
    "label": "Yearly Fees Auto Calculated",
    "read_only": 1
+  },
+  {
+   "fieldname": "kit_checklist_section",
+   "fieldtype": "Section Break",
+   "label": "Kit Checklist"
+  },
+  {
+   "fieldname": "kit_checklist_html",
+   "fieldtype": "HTML",
+   "label": "Kit Checklist"
+  },
+  {
+   "fieldname": "kit_items",
+   "fieldtype": "Table",
+   "hidden": 1,
+   "label": "Kit Items",
+   "options": "Student Kit Item"
   }
  ],
  "image_field": "image",
@@ -620,7 +640,7 @@
    "link_fieldname": "student"
   }
  ],
- "modified": "2026-11-13 00:32:13.747693",
+ "modified": "2026-12-10 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB Academy",
  "name": "Student",

@@ -253,3 +253,20 @@ function show_edit_fees_dialog(frm) {
 		});
 	});
 }
+
+// ── Kit Checklist (Uniform / Game Card / Bag / File) ───────────────────
+frappe.ui.form.on("Student", {
+	refresh(frm) {
+		frappe.require("/assets/bb_tution_management/js/kit_checklist.js", () => {
+			bb_kit_checklist.render(frm);
+			const pending = bb_kit_checklist.pending_items(frm);
+			if (pending.length && !frm.is_new()) {
+				frm.dashboard.add_comment(
+					__("Kit pending: {0}", [pending.map((x) => __(x)).join(", ")]),
+					"orange",
+					true
+				);
+			}
+		});
+	},
+});
