@@ -5,6 +5,8 @@
 
     GET  reached_home.get_status       today's state for one child
     POST reached_home.confirm          parent taps "Reached Home"
+    POST reached_home.confirm_with_voice   not at home (relative's house, phone
+                                       elsewhere): a recorded voice note counts
     GET  reached_home.get_history      a month of confirmations
 
 When does the button open?
@@ -379,6 +381,72 @@ def confirm(student, latitude=None, longitude=None):
 				)
 			)
 
+	_record(child, state, latitude, longitude, check, metres)
+	frappe.db.commit()
+	return {"student": child_card(child), "reached_home": day_state(child)}
+
+
+# A voice note is a few seconds of speech ("she is at her aunt's house"):
+# AAC at 32 kbps is ~240 KB a minute, so 2 MB is plenty.
+VOICE_NOTE_MAX_BYTES = 2 * 1024 * 1024
+VOICE_NOTE_MAX_SECONDS = 120
+VOICE_NOTE_EXTENSIONS = ("m4a", "aac", "mp4", "ogg", "opus", "webm", "wav", "mp3", "3gp", "amr")
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@parent_api
+def confirm_with_voice(student, latitude=None, longitude=None, duration=None):
+	"""Reached Home when the geofence can't vouch for it: the child went to a
+	relative's house, or the phone isn't at home. The parent records a short
+	voice note (multipart field `voice_note`) and it counts as reached home,
+	whatever the location mode. The position is still stored when the phone
+	has one, so the office can see where the note came from.
+
+	Idempotent like confirm: if today is already confirmed, the note is
+	dropped and the first confirmation is returned."""
+	child = get_child(student)
+	state = day_state(child)
+
+	if state["state"] == "confirmed":
+		return {"student": child_card(child), "reached_home": state}
+	if not state["can_confirm"]:
+		frappe.throw(state["message"])
+
+	upload = frappe.request.files.get("voice_note") if frappe.request else None
+	if not upload:
+		frappe.throw(_("Record a voice note first."))
+	content = upload.stream.read(VOICE_NOTE_MAX_BYTES + 1)
+	if not content:
+		frappe.throw(_("The voice note is empty. Please record it again."))
+	if len(content) > VOICE_NOTE_MAX_BYTES:
+		frappe.throw(_("The voice note is too long. Please keep it under a minute."))
+	ext = (upload.filename or "").rsplit(".", 1)[-1].lower()
+	if ext not in VOICE_NOTE_EXTENSIONS:
+		ext = "m4a"
+
+	_check, metres = check_location(child.name, latitude, longitude)
+	seconds = min(max(cint(duration), 0), VOICE_NOTE_MAX_SECONDS) or None
+	doc = _record(child, state, latitude, longitude, "Voice note", metres, voice_seconds=seconds)
+
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"reached-home-{child.name}-{state['date']}.{ext}",
+			"content": content,
+			"is_private": 1,
+			"attached_to_doctype": "Student Reached Home",
+			"attached_to_name": doc.name,
+			"attached_to_field": "voice_note",
+		}
+	).insert(ignore_permissions=True)
+	doc.db_set("voice_note", file.file_url, update_modified=False)
+	frappe.db.commit()
+
+	return {"student": child_card(child), "reached_home": day_state(child)}
+
+
+def _record(child, state, latitude, longitude, check, metres, voice_seconds=None):
+	"""Insert today's Student Reached Home row. The caller commits."""
 	now = now_datetime()
 	ends_at = None
 	if state["class_ended_at"] and not state["early_out_time"]:
@@ -386,7 +454,7 @@ def confirm(student, latitude=None, longitude=None):
 	elif state["early_out_time"] or state["tuition_end_time"]:
 		ends_at = get_datetime(f"{state['date']} {state['early_out_time'] or state['tuition_end_time']}")
 
-	frappe.get_doc(
+	doc = frappe.get_doc(
 		{
 			"doctype": "Student Reached Home",
 			"student": child.name,
@@ -403,11 +471,10 @@ def confirm(student, latitude=None, longitude=None):
 			"longitude": flt(longitude) or None,
 			"location_check": check,
 			"distance_from_home": metres,
+			"voice_note_seconds": voice_seconds,
 		}
 	).insert(ignore_permissions=True)
-	frappe.db.commit()
-
-	return {"student": child_card(child), "reached_home": day_state(child)}
+	return doc
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
@@ -432,6 +499,9 @@ def get_history(student, month=None):
 	)
 	for row in rows:
 		row.tuition_end_time = _time_str(row.tuition_end_time)
+		# Late = past the point the office board shows the child as overdue,
+		# so the parent's report and the office agree on which days were late.
+		row.is_late = row.minutes_after_end is not None and cint(row.minutes_after_end) > OVERDUE_AFTER_MINUTES
 
 	minutes = [cint(r.minutes_after_end) for r in rows if r.minutes_after_end is not None]
 	return {
@@ -439,5 +509,8 @@ def get_history(student, month=None):
 		"month": from_date.strftime("%Y-%m"),
 		"confirmed_days": len(rows),
 		"average_minutes_to_home": round(sum(minutes) / len(minutes)) if minutes else None,
+		"longest_minutes_to_home": max(minutes) if minutes else None,
+		"late_after_minutes": OVERDUE_AFTER_MINUTES,
+		"late_days": sum(1 for r in rows if r.is_late),
 		"days": rows,
 	}

@@ -32,7 +32,7 @@ def execute(filters=None):
 		rows += _not_confirmed(filters)
 
 	if cint(filters.only_flagged):
-		rows = [r for r in rows if r["status"] in FLAGGED or r.get("location_check") == "Away from home"]
+		rows = [r for r in rows if r["status"] in FLAGGED or r.get("location_check") in ("Away from home", "Voice note")]
 
 	rows.sort(key=lambda r: (r["standard"] or "", r["batch"] or "", r["student_name"] or ""))
 	rows.sort(key=lambda r: str(r["date"]), reverse=True)
@@ -65,7 +65,7 @@ def _confirmed(filters, extra):
 		f"""
 		SELECT r.date, r.student, s.student_name, r.standard, r.batch, s.gender,
 			r.tuition_end_time, r.confirmed_at, r.minutes_after_end,
-			r.location_check, r.distance_from_home, r.confirmed_by_relation,
+			r.location_check, r.distance_from_home, r.confirmed_by_relation, r.voice_note,
 			s.average_minutes_to_home, s.reached_home_trips
 		FROM `tabStudent Reached Home` r
 		JOIN `tabStudent` s ON s.name = r.student
@@ -102,6 +102,7 @@ def _confirmed(filters, extra):
 				"location_check": d.location_check,
 				"distance_from_home": d.distance_from_home,
 				"confirmed_by": d.confirmed_by_relation,
+				"voice_note": d.voice_note,
 			}
 		)
 	return rows
@@ -202,6 +203,7 @@ def _columns():
 		{"fieldname": "location_check", "label": _("Location"), "fieldtype": "Data", "width": 130},
 		{"fieldname": "distance_from_home", "label": _("Distance From Home (m)"), "fieldtype": "Int", "width": 150},
 		{"fieldname": "confirmed_by", "label": _("Confirmed By"), "fieldtype": "Data", "width": 110},
+		{"fieldname": "voice_note", "label": _("Voice Note"), "fieldtype": "Data", "width": 100},
 	]
 
 

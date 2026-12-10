@@ -5,7 +5,8 @@
 
     GET home.get_children                  the switcher chips (cheap)
     GET home.get_dashboard?student=        everything on Home for one child
-                                           (incl. parent_meetings: see discipline.pending_meetings)
+                                           (incl. parent_meetings: see discipline.pending_meetings,
+                                           holidays: see upcoming_holidays)
 
 Brothers and sisters share one login: get_children lists every child on the
 parent's number and the app shows them as chips at the top of Home. Picking a
@@ -14,7 +15,7 @@ chip reloads get_dashboard for that child; the other screens take the same
 """
 
 import frappe
-from frappe.utils import flt, get_first_day, getdate, today
+from frappe.utils import add_days, date_diff, flt, get_first_day, getdate, today
 
 from bb_tution_management.bb_academy.student_profile import _get_attendance, _get_holidays
 from bb_tution_management.mobile_api.discipline import pending_meetings
@@ -110,6 +111,8 @@ def get_dashboard(student=None):
 		"reached_home": day_state(child, date),
 		# Home shows the class rank card right below Reached Home: this week's VLP points.
 		"rank": _rank_card(child),
+		# Holidays announced for this child from today on: Home lists them in a card.
+		"holidays": upcoming_holidays(child, date),
 		# Home shows a "Set your home location" banner until this is true.
 		# Home shows a "Meet the staff" card for each until the staff record the meeting.
 		"parent_meetings": pending_meetings(child),
@@ -154,6 +157,91 @@ def get_dashboard(student=None):
 			},
 		},
 	}
+
+
+HOLIDAY_WINDOW_DAYS = 30
+
+
+def upcoming_holidays(child, date=None, days=HOLIDAY_WINDOW_DAYS):
+	"""Holidays announced for this child from `date` over the next `days` days.
+
+	School-wide, standard and batch holidays (Attendance Holiday) plus the
+	child's own leave (Student Holiday). A Special Class Day cancels a holiday
+	for its scope, so those are left out. Routine "Sunday" entries are not news
+	and are skipped. Consecutive days with the same type and reason are merged
+	into one range, so a three-day festival reads as one line.
+	"""
+	start = getdate(date or today())
+	end = add_days(start, days)
+	batch = student_batch(child)
+	params = {"from_date": start, "to_date": end, "standard": child.standard, "batch": batch}
+
+	rows = frappe.db.sql(
+		"""
+		SELECT h.holiday_date, h.holiday_type, h.reason
+		FROM `tabAttendance Holiday` h
+		WHERE h.holiday_date BETWEEN %(from_date)s AND %(to_date)s
+			AND IFNULL(h.holiday_type, '') != 'Sunday'
+			AND (
+				h.scope = 'Entire School'
+				OR (h.scope = 'Standard' AND h.standard = %(standard)s)
+				OR (h.scope = 'Standard + Batch' AND h.standard = %(standard)s AND h.batch = %(batch)s)
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM `tabSpecial Class Day` s
+				WHERE s.class_date = h.holiday_date AND (
+					s.scope = 'Entire School'
+					OR (s.scope = 'Standard' AND s.standard = %(standard)s)
+					OR (s.scope = 'Standard + Batch' AND s.standard = %(standard)s AND s.batch = %(batch)s)
+				)
+			)
+		ORDER BY h.holiday_date ASC
+		""",
+		params,
+		as_dict=True,
+	)
+
+	days_off = {}
+	for r in rows:
+		# Two records on one day (e.g. school-wide and batch): keep the first.
+		days_off.setdefault(getdate(r.holiday_date), (r.holiday_type, (r.reason or "").strip(), False))
+
+	merged = []
+	for d in sorted(days_off):
+		kind, reason, personal = days_off[d]
+		last = merged[-1] if merged else None
+		if (
+			last
+			and date_diff(d, last["to_date"]) == 1
+			and (last["holiday_type"], last["reason"]) == (kind, reason or None)
+		):
+			last["to_date"] = d
+		else:
+			merged.append(
+				{"from_date": d, "to_date": d, "holiday_type": kind, "reason": reason or None, "personal": False}
+			)
+
+	for p in frappe.get_all(
+		"Student Holiday",
+		filters={"student": child.name, "from_date": ["<=", end], "to_date": [">=", start]},
+		fields=["from_date", "to_date", "reason"],
+		order_by="from_date asc",
+	):
+		merged.append(
+			{
+				"from_date": max(getdate(p.from_date), start),
+				"to_date": getdate(p.to_date),
+				"holiday_type": None,
+				"reason": (p.reason or "").strip() or None,
+				"personal": True,
+			}
+		)
+
+	merged.sort(key=lambda h: h["from_date"])
+	for h in merged:
+		h["days"] = date_diff(h["to_date"], h["from_date"]) + 1
+		h["starts_in"] = date_diff(h["from_date"], start)
+	return merged
 
 
 def _rank_card(child):

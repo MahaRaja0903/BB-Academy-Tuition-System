@@ -34,6 +34,13 @@ frappe.query_reports["Tuition to Home Report"] = {
 		if (column.fieldname === "extra_minutes" && data.extra_minutes > 0) {
 			return `<span style="color: var(--red-600); font-weight: 600;">+${value}</span>`;
 		}
+		if (column.fieldname === "voice_note" && data.voice_note) {
+			const url = encodeURI(data.voice_note);
+			return `<a href="${url}" target="_blank" rel="noopener">${__("Play")}</a>`;
+		}
+		if (column.fieldname === "location_check" && data.location_check === "Voice note") {
+			return `<span style="color: var(--orange-600);">${value}</span>`;
+		}
 		if (column.fieldname === "location_check" && data.location_check === "Away from home") {
 			return `<span style="color: var(--red-600);">${value}</span>`;
 		}

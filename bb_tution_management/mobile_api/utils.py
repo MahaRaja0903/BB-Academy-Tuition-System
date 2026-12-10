@@ -121,7 +121,7 @@ def students_for_mobile(mobile):
 	matches = " OR ".join(f"{_sql_mobile(col)} = %(mobile)s" for col, _ in MOBILE_FIELDS)
 	rows = frappe.db.sql(
 		f"""
-		SELECT s.name, s.student_name, s.gender, s.image, s.status, s.standard,
+		SELECT s.name, s.student_name, s.gender, s.image, s.status, s.standard, s.date_of_birth,
 			s.current_batch, s.attendance_batch, s.attendance_batch_set,
 			s.father_name, s.mother_name, s.guardian_name, s.relation_with_guardian,
 			{", ".join(f"s.`{col}`" for col in [c for c, _ in MOBILE_FIELDS] + reached_home_columns())}
@@ -320,6 +320,8 @@ def child_card(child):
 		"relation": child.relation,
 		"photo": photo_url(child),
 		"reached_home_enabled": reached_home_enabled(child),
+		# The app wishes the child a happy birthday on Home on the day.
+		"date_of_birth": str(child.date_of_birth) if child.get("date_of_birth") else None,
 	}
 
 

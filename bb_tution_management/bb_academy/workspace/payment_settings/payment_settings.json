@@ -1,0 +1,143 @@
+{
+ "charts": [],
+ "content": "[{\"id\":\"payHdr\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Online Fee Payment</b></span>\",\"col\":12}},{\"id\":\"payScRz\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Razorpay Settings\",\"col\":4}},{\"id\":\"payScBb\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Enable / Webhook Secret\",\"col\":4}},{\"id\":\"payScNa\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Needs Attention\",\"col\":4}},{\"id\":\"payScAll\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Online Payments\",\"col\":4}},{\"id\":\"payScInv\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Razorpay Fee Invoices\",\"col\":4}},{\"id\":\"paySpacer\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"payCard\",\"type\":\"card\",\"data\":{\"card_name\":\"Payment Settings\",\"col\":4}},{\"id\":\"payCardLog\",\"type\":\"card\",\"data\":{\"card_name\":\"Payments\",\"col\":4}}]",
+ "creation": "2026-12-10 12:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "money-coins-1",
+ "idx": 0,
+ "indicator_color": "",
+ "is_hidden": 0,
+ "label": "Payment Settings",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Payment Settings",
+   "link_count": 2,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "description": "API Key and Secret used by the parent app",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Razorpay Settings",
+   "link_count": 0,
+   "link_to": "Razorpay Settings",
+   "link_type": "DocType",
+   "onboard": 1,
+   "only_for": "",
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "description": "Enable Online Fee Payment and the Razorpay webhook secret",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "BB Academy Settings",
+   "link_count": 0,
+   "link_to": "BB Academy Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "only_for": "",
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Payments",
+   "link_count": 2,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "description": "Every payment made from the parent app",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Fee Online Payment",
+   "link_count": 0,
+   "link_to": "Fee Online Payment",
+   "link_type": "DocType",
+   "onboard": 0,
+   "only_for": "",
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "description": "Invoices created from online payments",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Fee Invoice",
+   "link_count": 0,
+   "link_to": "Fee Invoice",
+   "link_type": "DocType",
+   "onboard": 0,
+   "only_for": "",
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-10 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "BB Academy",
+ "name": "Payment Settings",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "BB Academy",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sequence_id": 6.5,
+ "shortcuts": [
+  {
+   "color": "Blue",
+   "doc_view": "",
+   "label": "Razorpay Settings",
+   "link_to": "Razorpay Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Enable / Webhook Secret",
+   "link_to": "BB Academy Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Red",
+   "doc_view": "List",
+   "format": "{} Need Attention",
+   "label": "Needs Attention",
+   "link_to": "Fee Online Payment",
+   "stats_filter": "[[\"Fee Online Payment\",\"status\",\"=\",\"Needs Attention\",false]]",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Online Payments",
+   "link_to": "Fee Online Payment",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Razorpay Fee Invoices",
+   "link_to": "Fee Invoice",
+   "stats_filter": "[[\"Fee Invoice\",\"payment_method\",\"=\",\"Razorpay\",false]]",
+   "type": "DocType"
+  }
+ ],
+ "title": "Payment Settings"
+}

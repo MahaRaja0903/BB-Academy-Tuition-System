@@ -387,7 +387,7 @@ def get_board(standard, batch, date=None):
 		for r in frappe.get_all(
 			"Student Reached Home",
 			filters={"date": date, "student": ["in", [s.name for s in students] or [""]]},
-			fields=["student", "confirmed_by_relation", "distance_from_home"],
+			fields=["student", "confirmed_by_relation", "distance_from_home", "voice_note"],
 		)
 	}
 
@@ -412,6 +412,7 @@ def get_board(standard, batch, date=None):
 				"confirmed_by_relation": confirmation.confirmed_by_relation if confirmation else None,
 				"location_check": state["location_check"],
 				"distance_from_home": confirmation.distance_from_home if confirmation else None,
+				"voice_note": confirmation.voice_note if confirmation else None,
 				"early_out_time": state["early_out_time"],
 				"overdue_at": state["overdue_at"],
 				"has_app": bool(set(numbers) & app_numbers),
