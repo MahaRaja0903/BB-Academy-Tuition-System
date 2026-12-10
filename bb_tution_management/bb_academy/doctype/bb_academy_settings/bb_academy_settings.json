@@ -20,7 +20,13 @@
   "column_break_pending_calls",
   "pending_calls_from",
   "section_break_discipline_permission",
-  "discipline_permission_reasons"
+  "discipline_permission_reasons",
+  "section_break_tuition_timings",
+  "tuition_timings",
+  "section_break_online_fees",
+  "enable_online_fee_payment",
+  "column_break_online_fees",
+  "razorpay_webhook_secret"
  ],
  "fields": [
   {
@@ -107,13 +113,47 @@
    "fieldtype": "Table MultiSelect",
    "label": "Reasons Allowed With Permission",
    "options": "Student Behaviour Reason Item"
+  },
+  {
+   "fieldname": "section_break_tuition_timings",
+   "fieldtype": "Section Break",
+   "label": "Tuition Timings",
+   "description": "Class timing for each standard, batch and gender. The parent app shows it on the student profile and opens Reached Home from the End Time."
+  },
+  {
+   "fieldname": "tuition_timings",
+   "fieldtype": "Table",
+   "label": "Tuition Timings",
+   "options": "Tuition Timing"
+  },
+  {
+   "fieldname": "section_break_online_fees",
+   "fieldtype": "Section Break",
+   "label": "Online Fee Payment (Parent App)",
+   "description": "Parents pay fees in the app through Razorpay. The API Key and Secret go in Razorpay Settings (Payments app). Each captured payment creates and submits a Fee Invoice."
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_online_fee_payment",
+   "fieldtype": "Check",
+   "label": "Enable Online Fee Payment"
+  },
+  {
+   "fieldname": "column_break_online_fees",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "razorpay_webhook_secret",
+   "fieldtype": "Password",
+   "label": "Razorpay Webhook Secret",
+   "description": "Optional. The secret set on the Razorpay webhook for payment.captured, pointing at /api/method/bb_tution_management.bb_academy.online_fee_payment.razorpay_webhook"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-29 10:00:00.000000",
+ "modified": "2026-12-04 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB Academy",
  "name": "BB Academy Settings",

@@ -46,6 +46,8 @@ class AttendanceManager {
         this.$second_round = this.wrapper.find('#att-second-round');
         this.$second_round_wrap = this.wrapper.find('#att-second-round-wrap');
         this.$second_round_banner = this.wrapper.find('#att-second-round-banner');
+        this.$class_bar = this.wrapper.find('#att-class-bar');
+        this.$class_cards = this.wrapper.find('#att-class-cards');
 
 
         this.$date.val(frappe.datetime.get_today());
@@ -55,6 +57,11 @@ class AttendanceManager {
     }
 
     bind_events() {
+        this.$class_cards.on('click', '.att-class-action', (e) => {
+            let $b = $(e.currentTarget);
+            this.class_action($b.data('action'), String($b.data('genders') || ''));
+        });
+
         this.$std.on('change', () => {
             this.load_batches(this.$std.val());
             this.clear_students();
@@ -443,6 +450,7 @@ class AttendanceManager {
         this.wrapper.find('#sum-total').text(0);
         this.$hol_msg.hide();
         this.$table.show();
+        this.$class_bar.hide();
     }
 
     empty_state_html(icon, title, text, extra_class) {
@@ -471,6 +479,7 @@ class AttendanceManager {
 
         if(!std || !batch || !date) return;
 
+        this.load_classes();
         this.status_filter = null;
         // A new batch/date starts at round one; the toggle re-opens once that
         // selection's own first round is complete.
@@ -892,5 +901,97 @@ class AttendanceManager {
         if(this.$batch.val()) d.set_value('batch', this.$batch.val());
         
         d.show();
+    }
+
+    // ------------------------------------------------------------------
+    // Tuition Class bar: Class Started / Class Ended per timetable slot
+    // ------------------------------------------------------------------
+
+    load_classes() {
+        let std = this.$std.val(), batch = this.$batch.val();
+        if(!std || !batch) { this.$class_bar.hide(); return; }
+        frappe.call({
+            method: 'bb_tution_management.bb_academy.class_session.get_classes',
+            args: { standard: std, batch: batch, date: this.$date.val(), gender: this.$gender.val() },
+            callback: (r) => { if(r.message) this.render_classes(r.message); }
+        });
+    }
+
+    fmt_time(value) {
+        if(!value) return '';
+        // "HH:mm" timetable or "YYYY-MM-DD HH:mm:ss" datetime -> 6:15 PM
+        let t = String(value).split(' ').pop().slice(0, 5);
+        return moment(t, 'HH:mm').format('h:mm A');
+    }
+
+    render_classes(data) {
+        let esc = frappe.utils.escape_html;
+        let classes = data.classes || [];
+        if(!classes.length) {
+            this.$class_cards.html('<div class="att-class-empty">No students or timetable for this standard and batch.</div>');
+            this.$class_bar.show();
+            return;
+        }
+        let html = classes.map(c => {
+            let who = c.genders.map(g => g || 'Boys & Girls').join(' & ');
+            let slot = c.timing_start
+                ? `Timetable ${this.fmt_time(c.timing_start)} – ${this.fmt_time(c.timing_end)}`
+                : 'No timetable row (BB Academy Settings › Tuition Timings)';
+            let state, cls = '';
+            if(c.status === 'Ended') {
+                cls = 'is-ended';
+                state = `<span class="indicator-pill green">Ended ${this.fmt_time(c.ended_at)}</span>`
+                    + (c.ended_by ? ` <span class="att-class-meta">by ${esc(c.ended_by)}</span>` : '');
+            } else if(c.status === 'Started') {
+                cls = 'is-started';
+                state = `<span class="indicator-pill blue">Started ${this.fmt_time(c.started_at)}</span>`
+                    + (c.started_by ? ` <span class="att-class-meta">by ${esc(c.started_by)}</span>` : '');
+            } else {
+                state = '<span class="indicator-pill gray">Not started</span>';
+            }
+            let g = esc(c.genders.filter(Boolean).join(','));
+            let actions = '';
+            if(data.is_today) {
+                if(c.status === 'Not Started') {
+                    actions += `<button class="btn btn-xs btn-default att-class-action" data-action="start" data-genders="${g}"><i class="fa fa-play"></i> Class Started</button>`;
+                }
+                if(c.status !== 'Ended') {
+                    actions += `<button class="btn btn-xs btn-primary att-class-action" data-action="end" data-genders="${g}"><i class="fa fa-stop"></i> Class Ended</button>`;
+                } else {
+                    actions += `<button class="btn btn-xs btn-default att-class-action" data-action="reopen" data-genders="${g}" title="Undo Class Ended (only before any parent has confirmed)"><i class="fa fa-undo"></i> Undo</button>`;
+                }
+            }
+            return `<div class="att-class-card ${cls}">
+                <div>
+                    <div class="att-class-who">${esc(who)} <span class="att-class-meta">· ${c.students} students</span></div>
+                    <div class="att-class-meta">${esc(slot)}</div>
+                    <div style="margin-top: 4px;">${state}</div>
+                </div>
+                <div class="att-class-actions">${actions}</div>
+            </div>`;
+        }).join('');
+        this.$class_cards.html(html);
+        this.$class_bar.show();
+    }
+
+    class_action(action, genders) {
+        let std = this.$std.val(), batch = this.$batch.val();
+        let who = `${std} ${batch} ${genders ? genders.replace(',', ' & ') : ''}`.trim();
+        let go = () => frappe.call({
+            method: `bb_tution_management.bb_academy.class_session.${action}_classes`,
+            args: { standard: std, batch: batch, genders: genders },
+            freeze: true,
+            callback: (r) => {
+                if(r.message) this.render_classes(r.message);
+                if(action === 'end') frappe.show_alert({ message: __('Class ended: parents of {0} can now confirm Reached Home.', [who]), indicator: 'green' });
+            }
+        });
+        if(action === 'end') {
+            frappe.confirm(__('Mark the class for <b>{0}</b> as ended now? Parents will be able to tap Reached Home.', [frappe.utils.escape_html(who)]), go);
+        } else if(action === 'reopen') {
+            frappe.confirm(__('Undo Class Ended for <b>{0}</b>?', [frappe.utils.escape_html(who)]), go);
+        } else {
+            go();
+        }
     }
 }

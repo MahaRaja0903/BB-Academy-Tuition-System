@@ -1,0 +1,214 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-10 10:00:00.000000",
+ "description": "One online fee payment made from the parent app through Razorpay. The server creates the Fee Invoice once the payment is captured.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "student",
+  "student_name",
+  "parent_mobile",
+  "column_break_main",
+  "status",
+  "amount",
+  "currency",
+  "paid_on",
+  "section_break_bill",
+  "is_yearly",
+  "months",
+  "column_break_bill",
+  "fee_invoice",
+  "section_break_gateway",
+  "gateway",
+  "razorpay_order_id",
+  "column_break_gateway",
+  "razorpay_payment_id",
+  "payment_method_detail",
+  "confirmed_by",
+  "section_break_error",
+  "error"
+ ],
+ "fields": [
+  {
+   "default": "FOP-.YYYY.-.#####",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Series",
+   "options": "FOP-.YYYY.-.#####",
+   "reqd": 1
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Student",
+   "options": "Student",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "student.student_name",
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Student Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "parent_mobile",
+   "fieldtype": "Data",
+   "label": "Paid From Mobile",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Created",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Created\nPaid\nInvoiced\nNeeds Attention\nExpired",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "INR",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "paid_on",
+   "fieldtype": "Datetime",
+   "label": "Paid On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_bill",
+   "fieldtype": "Section Break",
+   "label": "Paying For"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_yearly",
+   "fieldtype": "Check",
+   "label": "Yearly Fees",
+   "read_only": 1
+  },
+  {
+   "description": "The Fees Details months, one per line, in the order they are billed.",
+   "fieldname": "months",
+   "fieldtype": "Small Text",
+   "label": "Months",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_bill",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fee_invoice",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Fee Invoice",
+   "options": "Fee Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_gateway",
+   "fieldtype": "Section Break",
+   "label": "Razorpay"
+  },
+  {
+   "default": "Razorpay",
+   "fieldname": "gateway",
+   "fieldtype": "Data",
+   "label": "Gateway",
+   "read_only": 1
+  },
+  {
+   "fieldname": "razorpay_order_id",
+   "fieldtype": "Data",
+   "label": "Order ID",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "column_break_gateway",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "razorpay_payment_id",
+   "fieldtype": "Data",
+   "label": "Payment ID",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "payment_method_detail",
+   "fieldtype": "Data",
+   "label": "Paid With",
+   "read_only": 1
+  },
+  {
+   "description": "What confirmed the payment: the app, the Razorpay webhook or the hourly check.",
+   "fieldname": "confirmed_by",
+   "fieldtype": "Data",
+   "label": "Confirmed By",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "collapsible_depends_on": "error",
+   "fieldname": "section_break_error",
+   "fieldtype": "Section Break",
+   "label": "Error"
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Long Text",
+   "label": "Error",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-10 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "BB Academy",
+ "name": "Fee Online Payment",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {"export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "write": 1, "delete": 1},
+  {"export": 1, "print": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1, "delete": 1},
+  {"export": 1, "print": 1, "read": 1, "report": 1, "role": "Accountant"},
+  {"print": 1, "read": 1, "report": 1, "role": "Receptionist"}
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "student_name",
+ "track_changes": 1
+}

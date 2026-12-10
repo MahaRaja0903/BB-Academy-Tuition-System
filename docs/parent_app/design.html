@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BB Parent App Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design spec handed to management and the app developer
+   IDEA the spec sheet a studio pins up: real phone screens first, then the wiring behind them
+   PICTURE three phone screens (Login, Home with Reached Home, Fees) drawn at true proportions
+   COLOUR black and white plus one mint field; mint marks "safe / reached home"
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT title over a full-width mint band holding the phones; phones scroll sideways on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--mute:light-dark(#5b5b5b,#a3a3a3);--line:light-dark(#e3e3e3,#262626);--mint:#b8f5d0;--mintink:#0b3d22;--soft:light-dark(#f4f4f4,#161616);--red:#d8322a;--amber:#b86e00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px);text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px;text-wrap:balance}
+h3{font-size:19px;margin:18px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:18px;color:var(--mute);margin-top:14px}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:14px}
+.nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:99px;background:var(--soft)}
+@media(min-width:900px){.nav{position:sticky;top:0;background:var(--bg);z-index:5}}
+html{scroll-padding-top:64px}
+.mint{background:var(--mint);color:#0b0b0b}
+.phones{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.ph{flex:none;width:280px;scroll-snap-align:start}
+.ph figcaption{font-size:14px;margin-top:10px;color:#0b3d22}
+.dev{background:#0b0b0b;border-radius:36px;padding:10px;box-shadow:0 18px 0 -8px rgba(0,0,0,.18)}
+.scr{background:#fff;color:#111;border-radius:28px;height:560px;overflow:hidden;font-size:13px;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:10px 18px 4px;font-size:12px;font-weight:600}
+.top{background:#0b0b0b;color:#fff;padding:12px 16px 16px}
+.top b{font:700 18px "Space Grotesk",sans-serif;display:block}
+.chips{display:flex;gap:6px;margin-top:10px}
+.chip{border-radius:99px;padding:5px 10px;font-size:12px;background:#262626;color:#ddd;white-space:nowrap}
+.chip.on{background:var(--mint);color:#0b0b0b;font-weight:600}
+.body{padding:12px 14px;display:grid;gap:10px;flex:1}
+.rh{background:var(--mint);border-radius:18px;padding:14px;color:#0b3d22}
+.rh .btn{margin-top:10px;background:#0b0b0b;color:#fff;border-radius:12px;padding:12px;text-align:center;font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid #e6e6e6;border-radius:14px;padding:10px}
+.card small{color:#666;display:block}
+.card strong{font:700 20px "Space Grotesk",sans-serif}
+.tabs{display:flex;justify-content:space-around;border-top:1px solid #eee;padding:8px 0 12px;font-size:11px;color:#777}
+.tabs span:first-child{color:#0b0b0b;font-weight:600}
+.otp{display:flex;gap:6px;justify-content:center;margin:8px 0}
+.otp i{width:34px;height:42px;border:1.5px solid #ccc;border-radius:10px;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:16px}
+.otp i.f{border-color:#0b0b0b}
+.in{border:1.5px solid #0b0b0b;border-radius:12px;padding:12px;font-size:15px}
+.pill{font-size:11px;border-radius:99px;padding:2px 8px;white-space:nowrap;font-weight:600}
+.ok{background:#dcfce7;color:#14532d}.due{background:#fee2e2;color:#991b1b}.up{background:#f1f5f9;color:#334155}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f0f0}
+.big{font:700 30px "Space Grotesk",sans-serif}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.node{padding:16px;border-right:1px solid var(--line);position:relative}
+.node:last-child{border-right:0}
+.node b{font:700 17px "Space Grotesk",sans-serif;display:block;margin-bottom:4px}
+.node span{font-size:14px;color:var(--mute)}
+.node.hi{background:var(--mint);color:#0b0b0b}.node.hi span{color:#0b3d22}
+.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:12px}
+.side div{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px}
+.tl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:18px}
+.tl div{border-top:6px solid var(--line);padding:10px 8px 0 0;font-size:14px}
+.tl div b{display:block;font:700 20px "Space Grotesk",sans-serif;white-space:nowrap}
+.tl .a{border-color:var(--mint)}.tl .w{border-color:var(--amber)}.tl .r{border-color:var(--red)}
+@media(max-width:600px){.tl{grid-template-columns:1fr}.tl div{border-top:0;border-left:6px solid var(--line);padding:6px 0 10px 12px}.tl .a{border-color:var(--mint)}.tl .w{border-color:var(--amber)}.tl .r{border-color:var(--red)}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td code{font-size:13px}
+code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--soft);border-radius:12px;padding:14px;font-size:13px;line-height:1.5}
+.scroll{overflow-x:auto}
+.copy{float:right;font:600 13px Inter,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer}
+ol li,ul li{margin-bottom:6px;max-width:72ch}
+.note{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}}
+@media(prefers-reduced-motion:no-preference){.rh .btn{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.03)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>BB Academy Parent App: one login per family, a Reached Home tap every evening</h1>
+<p class="lede">The backend API is built and tested against live data (read-only). A parent signs in with their mobile number and a password the office gives them (and can change any time), sees every child on that number, pins their home on a map, and follows attendance, performance, tests, behaviour, discipline and fees, with receipts to download. Build the app in Flutter for the Play Store.</p>
+</div></header>
+<nav class="nav" aria-label="Sections"><a href="#screens">Screens</a><a href="#architecture">Architecture</a><a href="#siblings">Siblings</a><a href="#reached-home">Reached Home</a><a href="#stack">Tech stack</a><a href="#api">API</a><a href="#security">Login</a><a href="#play-store">Play Store</a><a href="#launch">Launch steps</a></nav>
+
+<section class="band mint" id="screens"><div class="wrap">
+<div class="phones">
+<figure class="ph"><div class="dev"><div class="scr">
+<div class="sb"><span>7:42</span><span>4G ▮▮▮</span></div>
+<div style="padding:28px 20px;display:grid;gap:14px">
+<b style="font:700 24px 'Space Grotesk',sans-serif">BB Academy</b>
+<span style="color:#555">Sign in with the mobile number the academy has for you.</span>
+<div class="in">+91 98841 63611</div>
+<div class="in" style="letter-spacing:3px">••••••••</div>
+<div class="rh" style="padding:0;background:none"><div class="btn" style="animation:none">Sign in</div></div>
+<span style="font-size:12px;color:#777;text-align:center">Forgot your password? Call the academy office and they will reset it.</span>
+</div></div></div><figcaption>Login: mobile number and the password from the office</figcaption></figure>
+
+<figure class="ph"><div class="dev"><div class="scr">
+<div class="sb"><span>7:42</span><span>4G ▮▮▮</span></div>
+<div class="top"><span style="font-size:12px;color:#aaa">Good evening</span><b>Mrs. Lakshmi</b>
+<div class="chips"><span class="chip on">Arjun · 9th</span><span class="chip">Diya · 12th Sci</span></div></div>
+<div class="body">
+<div class="rh"><b style="font:700 16px 'Space Grotesk',sans-serif">Has Arjun reached home?</b><div style="font-size:12px">Tuition ended at 7:30 PM</div><div class="btn">Reached Home ✓</div></div>
+<div class="g2">
+<div class="card"><small>Attendance · Dec</small><strong>92%</strong></div>
+<div class="card"><small>Fees due now</small><strong>₹0</strong></div>
+<div class="card"><small>Last test · Maths</small><strong>18/20</strong></div>
+<div class="card"><small>Behaviour</small><strong>100%</strong></div>
+</div></div>
+<div class="tabs"><span>Home</span><span>Academics</span><span>Fees</span><span>Profile</span></div>
+</div></div><figcaption>Home: sibling chips on top, the Reached Home card first</figcaption></figure>
+
+<figure class="ph"><div class="dev"><div class="scr">
+<div class="sb"><span>7:42</span><span>4G ▮▮▮</span></div>
+<div class="top"><b>Fees · Diya</b><span style="font-size:12px;color:#aaa">April to March, 12th Std</span></div>
+<div class="body" style="align-content:start">
+<div><small style="color:#666">Due now</small><div class="big">₹3,000</div><span class="pill due">1 month overdue</span> <span style="font-size:12px;color:#666">Next: Jan 2027 · ₹3,000</span></div>
+<div>
+<div class="row"><span>December 2026</span><span class="pill due">Overdue</span><b>₹3,000</b></div>
+<div class="row"><span>November 2026</span><span class="pill ok">Paid</span><b>₹3,000</b></div>
+<div class="row"><span>January 2027</span><span class="pill up">Upcoming</span><b>₹3,000</b></div>
+</div>
+<b style="font-size:13px">Receipts</b>
+<div class="row"><span>BB-INV-2026-00543<br><small style="color:#666">24 Oct · Cash</small></span><span class="pill up">PDF ↓</span></div>
+</div>
+<div class="tabs"><span style="color:#777;font-weight:400">Home</span><span>Academics</span><span style="color:#0b0b0b;font-weight:600">Fees</span><span>Profile</span></div>
+</div></div><figcaption>Fees: due now vs upcoming, receipts as PDF</figcaption></figure>
+</div>
+<p class="note" style="color:#0b3d22;margin-top:10px">Names and numbers in the mock-ups are sample data. Layout follows the real API responses.</p>
+</div></section>
+
+<section class="band" id="architecture"><div class="wrap">
+<h2>The app is a thin client over Frappe; every rule stays on the server</h2>
+<p>No new server, no second database. The app calls whitelisted methods in <code>bb_tution_management/mobile_api/</code>, one Python file per screen, which read the same doctypes the office already uses. Attendance %, test results and behaviour come from the same helpers as the staff Student Profile, so parent and office never see different numbers.</p>
+<div class="flow">
+<div class="node"><b>Parent phone</b><span>Flutter app · token in secure storage · local reminder at tuition end</span></div>
+<div class="node hi"><b>HTTPS + X-Parent-Token</b><span>/api/method/bb_tution_management.mobile_api.&lt;screen&gt;.&lt;fn&gt;</span></div>
+<div class="node"><b>Frappe · mobile_api</b><span>auth, home, reached_home, profile, attendance, performance, class_tests, behaviour, discipline, fees, account</span></div>
+<div class="node"><b>MariaDB</b><span>Student, Student Attendance, Performance Tracker, Mistake Record, Fee Invoice + 3 new doctypes</span></div>
+</div>
+<div class="side">
+<div><b>Accounts and passwords</b><br>Parent App Account per mobile; the password is hashed in Frappe's __Auth table like a user's. OTP on WhatsApp is built but switched off for now.</div>
+<div><b>New doctypes</b><br>Tuition Timing (rows in BB Academy Settings: when a standard + batch + gender ends), Student Reached Home (one row per child per day), Parent App Account (login), Parent App Session (signed-in phones, hashed tokens).</div>
+<div><b>Office desk</b><br><code>bb_academy.reached_home.get_reached_home_board</code> lists today's attended students: confirmed, pending, overdue, no app.</div>
+<div><b>Firebase (phase 2)</b><br>Push token is already stored per session, ready for server push such as absent alerts and fee reminders.</div>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--soft)" id="siblings"><div class="wrap cols">
+<div><h2>Brothers and sisters share one login because the login is the phone number</h2>
+<p>There is no username. Every Student whose father, mother, guardian or WhatsApp number matches the signed-in number is that parent's child. On the live site <b>22 numbers are already shared by two active students</b>; each of those parents will see both children as chips at the top of Home, and every screen takes a <code>student</code> parameter.</p>
+<p>Access is checked on every request, not only at sign-in: if the office changes a number on a Student, the old phone loses that child on its next call. A student who is not linked gets HTTP 403.</p></div>
+<div><h3>What the parent sees per child</h3>
+<table class="stack"><thead><tr><th>Area</th><th>Source</th><th>Shown as</th></tr></thead><tbody>
+<tr><td>Attendance</td><td>Student Attendance, holidays</td><td>Month calendar, %, streak, 6-month trend</td></tr>
+<tr><td>Performance</td><td>Tracker: Study, Class, H.W</td><td>Score per category, day-by-day feed with lessons</td></tr>
+<tr><td>Tests</td><td>Tracker: Test</td><td>Marks, %, pass rate, subject averages</td></tr>
+<tr><td>Behaviour</td><td>Tracker: Behaviour</td><td>Good days %, top reasons, incidents</td></tr>
+<tr><td>Discipline</td><td>Mistake Record, permissions</td><td>Monthly count against 3 / 5 / 10, follow-up done</td></tr>
+<tr><td>Fees</td><td>Payment rows, Fee Invoice</td><td>Due now, upcoming, receipts as PDF</td></tr>
+<tr><td>Home location</td><td>Student latitude / longitude</td><td>Map pin the parent sets and can change</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="reached-home"><div class="wrap">
+<h2>Reached Home opens when that child's batch ends and the office sees who hasn't tapped</h2>
+<p>The office enters <b>Tuition Timings</b> in BB Academy Settings for each standard, batch and gender (optionally per weekday). For a batch ending at 7:30 PM:</p>
+<div class="tl">
+<div class="a"><b>7:00 PM</b>Button opens (30 min early, classes sometimes finish early). Early Outs open at their early-out time.</div>
+<div><b>7:30 PM</b>Tuition ends. The card reads "Has Arjun reached home?"</div>
+<div class="w"><b>7:50 PM</b><code>remind_at</code>: the app fires a local notification, no server push needed.</div>
+<div class="r"><b>8:30 PM</b><code>overdue_at</code>: shown red to the parent and on the office board, so staff can call.</div>
+<div><b>Midnight</b>Window closes; the day shows as missed in history.</div>
+</div>
+<p style="margin-top:18px">No button on a holiday, a day marked Absent, or a weekday with no class. One tap per child per day; a repeated tap on a bad network returns the first confirmation instead of failing. The record keeps the time, minutes after tuition end and which parent tapped.</p>
+<h3>Home location makes the tap mean something</h3>
+<p>A new <b>Home Location</b> screen shows a map; the parent drags a pin onto their house (or uses the phone's GPS) and can change it any time. It is saved to the Student's existing latitude and longitude, so it also fills the office's Student Location Map, where 184 of 291 active students have no pin yet. A pin placed within 150 m of the academy or with GPS accuracy worse than 100 m is refused, siblings can share the same pin, and every change is logged on the Student with the old and new values.</p>
+<p>On each Reached Home tap the app sends the phone's position; the server records <b>At home</b> (within 200 m of the pin), <b>Away from home</b>, <b>No phone location</b> or <b>Home not set</b>, with the distance. By default it only records; set <code>reached_home_location</code> to <code>required</code> and a tap away from home is refused.</p>
+</div></section>
+
+<section class="band" style="background:var(--soft)" id="stack"><div class="wrap cols">
+<div><h2>Flutter, because parents' phones are mostly budget Android</h2>
+<p>Flutter draws its own UI, so the app looks the same and runs smoothly on a ₹8,000 phone and on an iPhone later, from one codebase. It is the strongest choice for a polished UI and a Play Store release.</p>
+<table><thead><tr><th>Need</th><th>Package</th></tr></thead><tbody>
+<tr><td>State</td><td><code>flutter_riverpod</code></td></tr>
+<tr><td>HTTP, token header, retry</td><td><code>dio</code></td></tr>
+<tr><td>Navigation</td><td><code>go_router</code></td></tr>
+<tr><td>Token storage</td><td><code>flutter_secure_storage</code></td></tr>
+<tr><td>Reached Home reminder</td><td><code>flutter_local_notifications</code></td></tr>
+<tr><td>Push (phase 2)</td><td><code>firebase_messaging</code></td></tr>
+<tr><td>Receipt PDF</td><td><code>open_filex</code>, <code>share_plus</code></td></tr>
+<tr><td>Charts</td><td><code>fl_chart</code></td></tr>
+<tr><td>Calendar</td><td><code>table_calendar</code></td></tr>
+<tr><td>Photos with token</td><td><code>cached_network_image</code> (httpHeaders)</td></tr>
+</tbody></table></div>
+<div><h3>UI guidelines for the developer</h3>
+<ul>
+<li>Material 3, one brand colour, large type: many parents read on small screens.</li>
+<li>Location: <code>google_maps_flutter</code> + <code>geolocator</code> for the home pin and the Reached Home position.</li>
+<li>Bottom tabs: Home, Academics (Attendance, Performance, Tests, Behaviour, Discipline), Fees, Profile.</li>
+<li>Sibling chips stay at the top of every tab; switching keeps the current tab.</li>
+<li>Every response carries a <code>style</code> key (success, info, warning, danger, muted): map it to colours in one place.</li>
+<li>Month picker uses the <code>months</code> list the API returns.</li>
+<li>Tamil and English: the app's own labels through <code>flutter_localizations</code>; data stays as entered by staff.</li>
+<li>Offline: cache the last response per screen and show it with "Updated 7:42 PM".</li>
+<li>On HTTP 401, clear the token and return to Login. On 417, show the message text as is.</li>
+</ul>
+<h3>Why not the alternatives</h3>
+<p><b>React Native (Expo)</b> is the runner-up if the team prefers JavaScript. <b>A PWA</b> cannot reliably schedule the evening reminder on Android and is weaker in the Play Store.</p></div>
+</div></section>
+
+<section class="band" id="api"><div class="wrap">
+<h2>API: one Python file per screen, 25 parent endpoints</h2>
+<p>Base: <code>https://&lt;site&gt;/api/method/bb_tution_management.mobile_api.</code> + the path below. Every call except get_app_config and login sends <code>X-Parent-Token</code>. Frappe wraps results as <code>{"message": …}</code>. The <code>Authorization</code> header is not used because Frappe itself rejects Bearer tokens it did not issue.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Screen · file</th><th>Endpoint</th><th>Method</th><th>Returns</th></tr></thead><tbody id="api-rows"></tbody></table></div>
+<h3>Login sequence</h3>
+<button class="copy" type="button" data-copy="seq">Copy</button>
+<pre id="seq">GET  auth.get_app_config                     → login_mode:"password", min_version, maintenance
+POST auth.login        mobile=9884163611, password, device_id, device_name, platform, app_version, push_token
+                                              → {token, parent:{name, relation}, must_change_password, children:[…]}
+GET  home.get_dashboard?student=BB-2026-0299   header X-Parent-Token: &lt;token&gt;</pre>
+</div></section>
+
+<section class="band" style="background:var(--soft)" id="security"><div class="wrap cols">
+<div><h2>Passwords are hashed like Frappe user passwords, and a reset signs the parent out everywhere</h2>
+<ul>
+<li>The office sets or generates the password on the Parent App Account (Password menu); "Create for All Parents" makes accounts for every active student's WhatsApp number and downloads the new passwords once as a CSV.</li>
+<li>Minimum 6 characters, not the mobile number, not 123456 and the like. 5 wrong passwords lock that number for 15 minutes; 30 attempts per IP per hour. The error never says whether the number has an account.</li>
+<li>A parent changes the password from Settings at any time; their other phones are signed out. An office reset or disabling the account signs out every phone at once.</li>
+<li>Session tokens are random 256-bit values; only a SHA-256 hash is stored. Sessions last 180 days and slide with use.</li>
+<li>Tick <b>Revoked</b> on a Parent App Session to sign a phone out; the app also offers "sign out all devices".</li>
+</ul></div>
+<div><h3>Privacy choices</h3>
+<ul>
+<li>Parent numbers on the profile are masked (98******11).</li>
+<li>Staff notes from calls and meetings are not sent to the app, only whether the call or meeting happened.</li>
+<li>Student photos are private files, streamed only to a linked parent.</li>
+<li>Receipt PDFs are rendered on request for a linked parent, never made public.</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="play-store"><div class="wrap cols">
+<div><h2>Play Store listing text</h2>
+<h3>App name (30 characters max)</h3><p><b>BB Academy Parent</b></p>
+<h3>Short description (80 max)</h3><p>Your child's attendance, tests, behaviour and fees at BB Academy, every day.</p>
+<h3>Full description</h3>
+<button class="copy" type="button" data-copy="desc">Copy</button>
+<pre id="desc" style="white-space:pre-wrap">BB Academy Parent keeps you close to your child's tuition, every day.
+
+• Reached Home – after class ends, tap once to tell the academy your child is safely home.
+• Attendance – see every present, late and absent day on a calendar.
+• Performance – daily study, class and homework results with the lessons covered.
+• Tests – marks, pass rate and subject-wise averages.
+• Behaviour and discipline – good days, remarks and follow-ups from the academy.
+• Fees – what is due now, upcoming months, and receipts you can download as PDF.
+• All your children in one login – brothers and sisters appear together.
+
+Sign in with the mobile number registered at BB Academy and the password given by the academy office. You can change your password any time in Settings.</pre></div>
+<div><h3>Play Console checklist</h3>
+<ul>
+<li>Category: Education. Target audience: 18 and over (the users are parents), so the Families programme does not apply.</li>
+<li>Privacy policy URL, hosted on the academy website: required because the app handles phone numbers and children's records.</li>
+<li>Data safety form: phone number (account), name and academic records (app functionality), not shared with third parties, encrypted in transit, deletion on request. Declare precise location: collected for the home pin and the Reached Home check, used for app functionality only, not shared; request it only when the parent opens Home Location or taps Reached Home.</li>
+<li>App access for review: create a Parent App Account for a number linked to a test student and give that number and password to Google in "App access".</li>
+<li>Feature graphic 1024×500, at least two phone screenshots, a 512×512 icon.</li>
+<li>Release through Internal testing with 5 to 10 parents for a week, then Production.</li>
+</ul></div>
+</div></section>
+
+<section class="band mint" id="launch"><div class="wrap">
+<h2>Six steps to go live</h2>
+<ol>
+<li><b>Migrate and restart</b> bbacademy to create Tuition Timing (seeded from the client timetable), Student Reached Home, Parent App Account and Parent App Session (not done yet: waiting for approval).</li>
+<li><b>Check Tuition Timings</b> in BB Academy Settings (seeded from the client timetable); add weekday rows where Saturday differs.</li>
+<li><b>Create parent accounts</b>: Parent App Account list, Create for All Parents, then hand out the passwords from the CSV (or set them one by one).</li>
+<li><b>Set site config</b> <code>parent_app</code>: min_version, support_mobile, and reached_home_location if taps must be at home.</li>
+<li><b>Build the Flutter app</b> against the endpoints above.</li>
+<li><b>Publish</b> through Internal testing, then Production.</li>
+</ol>
+</div></section>
+<script>
+{
+const rows=[
+["Splash · auth.py","auth.get_app_config","GET","min / latest version, maintenance, support number"],
+["Login · auth.py","auth.login","POST","Token, parent, children, must_change_password"],
+["Settings · auth.py","auth.change_password","POST","Changes it, signs out the other phones"],
+["Login · auth.py","auth.logout","POST","Ends this phone's session"],
+["Home · home.py","home.get_children","GET","Sibling chips with today's Reached Home state"],
+["Home · home.py","home.get_dashboard","GET","Reached Home card, today's attendance, five summary cards"],
+["Reached Home · reached_home.py","reached_home.get_status","GET","State, end time, available_from, remind_at, overdue_at"],
+["Reached Home · reached_home.py","reached_home.confirm","POST","Saves the tap (idempotent), returns the new state"],
+["Reached Home · reached_home.py","reached_home.get_history","GET","Month of confirmations, average minutes to home"],
+["Profile · profile.py","profile.get_profile","GET","Details, weekly class timings, contacts on file"],
+["Profile · profile.py","profile.get_photo","GET","Photo bytes"],
+["Home Location · home_location.py","home_location.get_home_location","GET","Pin, address, academy point, siblings' pin status"],
+["Home Location · home_location.py","home_location.set_home_location","POST","Saves the pin (and for chosen siblings), logged on Student"],
+["Attendance · attendance.py","attendance.get_attendance","GET","Summary, calendar days with style, 6-month trend"],
+["Performance · performance.py","performance.get_performance","GET","Study / Class / H.W cards, daily feed with lessons"],
+["Tests · class_tests.py","class_tests.get_tests","GET","Summary, subject averages, every test with marks"],
+["Tests · class_tests.py","class_tests.get_test","GET","One test in full"],
+["Behaviour · behaviour.py","behaviour.get_behaviour","GET","Good-day %, rating, top reasons, incidents"],
+["Discipline · discipline.py","discipline.get_discipline","GET","This month vs 3 / 5 / 10, follow-ups, permissions"],
+["Fees · fees.py","fees.get_fees","GET","Due now, upcoming, next due, every month, 3 receipts"],
+["Fees · fees.py","fees.get_receipts","GET","Paged receipts with months covered"],
+["Fees · fees.py","fees.download_receipt","GET","Receipt PDF (Fee Invoice Modern Print)"],
+["Settings · account.py","account.get_account","GET","Children, signed-in devices"],
+["Settings · account.py","account.update_device","POST","New push token or app version"],
+["Settings · account.py","account.logout_all_devices","POST","Signs the number out everywhere"],
+["Office · bb_academy/reached_home.py","get_reached_home_board","GET","Staff board: confirmed, pending, overdue, no app"]
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("api-rows").innerHTML=rows.map(r=>`<tr><td>${esc(r[0])}</td><td><code>${esc(r[1])}</code></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("");
+for(const b of document.querySelectorAll(".copy")){
+  b.addEventListener("click",async()=>{
+    const t=document.getElementById(b.dataset.copy).textContent;
+    try{await navigator.clipboard.writeText(t);b.textContent="Copied";}catch(e){b.textContent="Select and copy";}
+    setTimeout(()=>{b.textContent="Copy";},1800);
+  });
+}
+}
+</script>
+</body>
+</html>

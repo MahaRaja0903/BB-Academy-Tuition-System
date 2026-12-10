@@ -12,7 +12,8 @@
   "severity",
   "disabled",
   "description",
-  "is_late_mistake"
+  "is_late_mistake",
+  "parents_informed"
  ],
  "fields": [
   {
@@ -60,12 +61,20 @@
    "fieldname": "is_late_mistake",
    "fieldtype": "Check",
    "label": "is Late Mistake"
+  },
+  {
+   "default": "0",
+   "description": "Tick for mistakes the parents are informed about instead of a full penalty: in the VLP / Star Performer points such a Discipline mistake costs 1 point, not 10.",
+   "fieldname": "parents_informed",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Parents Informed (−1 point)"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-25 14:06:55.715807",
+ "modified": "2026-12-07 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB Academy",
  "name": "Behaviour Reason",

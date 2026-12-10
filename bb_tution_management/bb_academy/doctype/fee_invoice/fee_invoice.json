@@ -247,7 +247,7 @@
    "fieldtype": "Select",
    "label": "Payment Method",
    "mandatory_depends_on": "eval:!doc.no_fee",
-   "options": "\nCash\nGPAY\nScanner\nSplit Up"
+   "options": "\nCash\nGPAY\nScanner\nSplit Up\nRazorpay"
   },
   {
    "fieldname": "add_coupon",

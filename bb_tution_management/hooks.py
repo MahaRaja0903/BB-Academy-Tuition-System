@@ -168,6 +168,11 @@ doc_events = {
 
 scheduler_events = {
 	"cron": {
+		# Every minute: end each class at its timetable end time, unless staff
+		# marked it Extended (class_session.auto_end_due_classes).
+		"* * * * *": [
+			"bb_tution_management.bb_academy.class_session.auto_end_due_classes",
+		],
 		# One-off: 5:30 PM IST on 23 Sep 2026 only (see missing_details.SEND_ON)
 		"30 17 23 9 *": [
 			"bb_tution_management.bb_academy.missing_details.send_scheduled",
@@ -177,6 +182,10 @@ scheduler_events = {
 			"bb_tution_management.bb_academy.fee_reminder.send_scheduled",
 		],
 	},
+	"hourly": [
+		# Razorpay payments the app never confirmed -> Fee Invoice (online_fee_payment.py)
+		"bb_tution_management.bb_academy.online_fee_payment.reconcile_pending",
+	],
 	"daily": [
 		"bb_tution_management.bb_academy.doctype.student.student.check_attendance_batch_expiry",
 		# Self-heal: doc_events keep the records live, this catches anything

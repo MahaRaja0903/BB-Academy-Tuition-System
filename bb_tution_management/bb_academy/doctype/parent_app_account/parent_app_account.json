@@ -1,0 +1,148 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:mobile",
+ "creation": "2026-12-03 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "mobile",
+  "parent_name",
+  "enabled",
+  "must_change_password",
+  "column_break_status",
+  "password_set",
+  "password_set_on",
+  "password_set_by",
+  "last_login",
+  "section_students",
+  "linked_students"
+ ],
+ "fields": [
+  {
+   "fieldname": "mobile",
+   "fieldtype": "Data",
+   "label": "Mobile",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1,
+   "description": "10 digit number the parent signs in with. It must match a Father / Mother / Guardian / WhatsApp number on a Student."
+  },
+  {
+   "fieldname": "parent_name",
+   "fieldtype": "Data",
+   "label": "Parent Name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "must_change_password",
+   "fieldtype": "Check",
+   "label": "Ask to Change Password on Next Sign-in"
+  },
+  {
+   "fieldname": "column_break_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "password_set",
+   "fieldtype": "Check",
+   "label": "Password Set",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "password_set_on",
+   "fieldtype": "Datetime",
+   "label": "Password Set On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "password_set_by",
+   "fieldtype": "Data",
+   "label": "Password Set By",
+   "read_only": 1,
+   "description": "Staff user, or Parent when changed from the app."
+  },
+  {
+   "fieldname": "last_login",
+   "fieldtype": "Datetime",
+   "label": "Last Sign-in",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "section_students",
+   "fieldtype": "Section Break",
+   "label": "Linked Students"
+  },
+  {
+   "fieldname": "linked_students",
+   "fieldtype": "Small Text",
+   "label": "Linked Students",
+   "read_only": 1,
+   "description": "Refreshed on save. Students are linked by mobile number, not by this list."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-03 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "BB Academy",
+ "name": "Parent App Account",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Administrator",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Receptionist",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "search_fields": "parent_name",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "parent_name",
+ "show_title_field_in_link": 0,
+ "track_changes": 1
+}

@@ -90,6 +90,11 @@
   "latitude",
   "column_break_geo",
   "longitude",
+  "section_break_reach_home",
+  "enable_reached_home",
+  "average_minutes_to_home",
+  "column_break_reach_home",
+  "reached_home_trips",
   "section_break_ezea",
   "payment_details",
   "yearly_fees_student",
@@ -569,6 +574,37 @@
    "fieldtype": "Data",
    "label": "Longitude",
    "precision": "6"
+  },
+  {
+   "fieldname": "section_break_reach_home",
+   "fieldtype": "Section Break",
+   "label": "Tuition to Home"
+  },
+  {
+   "default": "1",
+   "description": "When ticked, the parent app shows the Reached Home button for this student and the academy tracks the trip home. Untick for students who are picked up or do not need it.",
+   "fieldname": "enable_reached_home",
+   "fieldtype": "Check",
+   "label": "Enable Reached Home (Mobile App)"
+  },
+  {
+   "description": "Average minutes from tuition end to the parent's Reached Home tap, over the last 30 confirmed days. Updated automatically.",
+   "fieldname": "average_minutes_to_home",
+   "fieldtype": "Int",
+   "label": "Average Time to Get Home (Minutes)",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_reach_home",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reached_home_trips",
+   "fieldtype": "Int",
+   "label": "Days Counted",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fieldname": "section_break_ezea",

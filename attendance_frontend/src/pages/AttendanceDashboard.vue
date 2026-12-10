@@ -23,10 +23,14 @@
         </div>
       </div>
 
-      <div class="dash-panel-actions">
+      <div class="dash-panel-actions dash-panel-actions-stack">
         <router-link :to="{ name: 'AttendanceManager' }" class="dash-btn dash-btn-primary">
           <i class="fa fa-check-circle"></i> Take Attendance
         </router-link>
+        <!-- Ends the running classes: parents then see Reached Home in the app. -->
+        <button type="button" class="dash-btn dash-btn-end" @click="endClassOpen = true">
+          <i class="fa fa-flag-checkered"></i> End Class
+        </button>
       </div>
     </div>
 
@@ -229,6 +233,7 @@
     <div class="dash-loading-spinner" v-show="loading">
       <i class="fa fa-spinner fa-spin"></i> Loading&hellip;
     </div>
+    <EndClassModal :open="endClassOpen" :standard="standard" :batch="batch" @close="endClassOpen = false" />
   </div>
 </template>
 
@@ -238,6 +243,7 @@ import { useRouter } from 'vue-router'
 import { createResource } from 'frappe-ui'
 import { serverToday, loadServerToday, formatDate } from '@/data/serverDate'
 import { Chart } from 'frappe-charts'
+import EndClassModal from '@/components/EndClassModal.vue'
 
 // Same eight shortcuts the desk dashboard offers.
 const QUICK_REPORTS = [
@@ -260,6 +266,7 @@ const batch = ref('')
 const date = ref(serverToday.value)
 const data = ref(null)
 const loading = ref(false)
+const endClassOpen = ref(false)
 
 const chartTodayEl = ref(null)
 const chartTrendEl = ref(null)
@@ -650,6 +657,10 @@ watch([standard, batch, date], loadData)
 
 .attendance-dashboard .dash-btn-primary { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
 .attendance-dashboard .dash-btn-primary:hover { background: var(--blue-700, var(--blue-600)); color: #fff; }
+/* Take Attendance on top, End Class right below it */
+.attendance-dashboard .dash-panel-actions-stack { flex-direction: column; align-items: stretch; }
+.attendance-dashboard .dash-btn-end { background: var(--card-bg, #fff); border-color: var(--red-300, #fca5a5); color: var(--red-600, #dc2626); }
+.attendance-dashboard .dash-btn-end:hover { background: var(--bg-red, #fee2e2); }
 
 /* ---- loading ---- */
 .attendance-dashboard .dash-content-area {

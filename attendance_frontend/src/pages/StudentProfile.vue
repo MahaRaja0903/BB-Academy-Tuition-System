@@ -159,6 +159,28 @@
               <b v-if="student.mother_mobile_number">{{ student.mother_mobile_number }}</b>
             </span>
           </div>
+          <div class="prof-identity-school">
+            <i class="fa fa-university"></i>
+            <span>
+              <small>School</small>
+              <b>{{ student.school_name || 'Not recorded' }}</b>
+              <em v-if="student.school_board">{{ student.school_board }}</em>
+            </span>
+          </div>
+          <div class="prof-identity-counts">
+            <div class="prof-identity-count">
+              <i class="fa fa-phone"></i>
+              <strong>{{ contact.totals.calls_all_time }}</strong>
+              <span>Calls to parents</span>
+              <small>{{ contact.totals.calls }} this period</small>
+            </div>
+            <div class="prof-identity-count">
+              <i class="fa fa-handshake-o"></i>
+              <strong>{{ contact.totals.meetings_all_time }}</strong>
+              <span>Parent meetings</span>
+              <small>{{ contact.totals.meetings }} this period</small>
+            </div>
+          </div>
         </div>
 
         <div class="prof-identity-period">
@@ -448,6 +470,69 @@
         <p v-else class="prof-muted">No failed tests in this period.</p>
       </section>
 
+      <!-- ===== Parent calls & meetings ===== -->
+      <section class="prof-card">
+        <h3 class="prof-card-title"><i class="fa fa-phone"></i> Parent Calls &amp; Meetings</h3>
+        <div class="prof-contact-stats">
+          <div class="prof-contact-stat">
+            <strong>{{ contact.totals.calls }}</strong>
+            <span>Calls this period</span>
+            <small>{{ contact.totals.answered }} answered · {{ contact.totals.calls_all_time }} all time</small>
+          </div>
+          <div class="prof-contact-stat">
+            <strong>{{ contact.totals.meetings }}</strong>
+            <span>Times parents met staff</span>
+            <small>{{ contact.totals.meetings_all_time }} all time</small>
+          </div>
+          <div v-if="contact.totals.last_meeting_on" class="prof-contact-stat">
+            <strong class="prof-contact-date">{{ prettyDate(contact.totals.last_meeting_on) }}</strong>
+            <span>Last meeting</span>
+          </div>
+        </div>
+        <p v-if="contact.meetings_by_staff.length" class="prof-contact-staff">
+          <i class="fa fa-handshake-o"></i> Met:
+          <span v-for="m in contact.meetings_by_staff" :key="m.staff" class="prof-contact-chip">
+            {{ m.staff }} × {{ m.count }}
+          </span>
+        </p>
+
+        <template v-if="contact.meetings.length">
+          <h4 class="prof-contact-sub">Meetings</h4>
+          <ul class="prof-timeline">
+            <li v-for="(m, i) in contact.meetings" :key="`m${i}`">
+              <span class="prof-timeline-date">{{ prettyDateTime(m.on) }}</span>
+              <span class="prof-timeline-title">{{ m.source }}</span>
+              <span class="prof-timeline-value">{{ m.met_staff || 'Staff' }}</span>
+              <span class="prof-timeline-detail">{{ m.notes }}</span>
+            </li>
+          </ul>
+        </template>
+
+        <template v-if="contact.calls.length">
+          <h4 class="prof-contact-sub">Call History</h4>
+          <ul class="prof-timeline">
+            <li
+              v-for="(c, i) in contact.calls"
+              :key="`c${i}`"
+              :class="{ 'is-concern': c.status !== 'Attended' }"
+            >
+              <span class="prof-timeline-date">{{ prettyDateTime(c.on) }}</span>
+              <span class="prof-timeline-title">{{ c.source }}</span>
+              <span class="prof-timeline-value" :class="{ 'is-concern': c.status !== 'Attended' }">
+                {{ c.status === 'Attended' ? 'Answered' : c.status }}
+              </span>
+              <span class="prof-timeline-detail">
+                {{ [c.called_by && `By ${c.called_by}`, c.spoken_to && `to ${c.spoken_to}`, c.notes].filter(Boolean).join(' · ') }}
+              </span>
+            </li>
+          </ul>
+        </template>
+
+        <p v-if="!contact.calls.length && !contact.meetings.length" class="prof-muted">
+          No calls or parent meetings in this period.
+        </p>
+      </section>
+
       <!-- ===== Recent activity ===== -->
       <section v-if="profile.timeline.length" class="prof-card">
         <h3 class="prof-card-title"><i class="fa fa-history"></i> Recent Activity</h3>
@@ -553,6 +638,16 @@ const tests = computed(
   () => profile.value?.tests || { failures: [], by_subject: [], total_failed: 0, total_sat: 0 }
 )
 
+const contact = computed(
+  () =>
+    profile.value?.contact || {
+      calls: [],
+      meetings: [],
+      meetings_by_staff: [],
+      totals: { calls: 0, answered: 0, meetings: 0, calls_all_time: 0, meetings_all_time: 0 },
+    }
+)
+
 const recordedCategories = computed(() =>
   performance.value.categories.filter((c) => c.entries > 0)
 )
@@ -575,6 +670,13 @@ function prettyDate(value) {
   const d = new Date(`${String(value).slice(0, 10)}T00:00:00`)
   if (Number.isNaN(d.getTime())) return value
   return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function prettyDateTime(value) {
+  if (!value) return ''
+  const d = new Date(String(value).replace(' ', 'T'))
+  if (Number.isNaN(d.getTime())) return prettyDate(value)
+  return `${prettyDate(value)}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
 }
 
 function shortMonth(monthKey) {
@@ -1073,6 +1175,47 @@ watch([fromDate, toDate], () => {
 .student-profile .prof-identity-line i { width: 14px; margin-right: 4px; color: var(--gray-500); }
 .student-profile .prof-identity-parents b { color: var(--text-color); margin-left: 4px; font-variant-numeric: tabular-nums; }
 
+.student-profile .prof-identity-school {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.student-profile .prof-identity-school > i { color: var(--gray-500); margin-top: 3px; }
+.student-profile .prof-identity-school span { display: flex; flex-direction: column; line-height: 1.3; }
+.student-profile .prof-identity-school small {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.student-profile .prof-identity-school b { color: var(--heading-color); }
+.student-profile .prof-identity-school em { font-style: normal; font-size: 11.5px; color: var(--text-muted); }
+
+.student-profile .prof-identity-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 150px));
+  gap: 8px;
+  margin-top: 10px;
+}
+.student-profile .prof-identity-count {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'icon num' 'label label' 'sub sub';
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--subtle-fg, var(--bg-light-gray, #f8f9fa));
+}
+.student-profile .prof-identity-count i { grid-area: icon; color: var(--gray-500); }
+.student-profile .prof-identity-count strong { grid-area: num; font-size: 20px; line-height: 1.1; color: var(--heading-color); }
+.student-profile .prof-identity-count span { grid-area: label; font-size: 12px; font-weight: 600; color: var(--text-color); }
+.student-profile .prof-identity-count small { grid-area: sub; font-size: 11px; color: var(--text-muted); }
+
 .student-profile .prof-identity-period {
   flex: 0 0 auto;
   margin-left: auto;
@@ -1564,6 +1707,34 @@ watch([fromDate, toDate], () => {
 .student-profile .prof-timeline-value.is-concern { color: var(--prof-bad); }
 .student-profile .prof-timeline-detail { color: var(--text-muted); font-size: 12px; }
 
+.student-profile .prof-contact-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.student-profile .prof-contact-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.student-profile .prof-contact-stat strong { font-size: 24px; color: var(--heading-color); line-height: 1.1; }
+.student-profile .prof-contact-stat strong.prof-contact-date { font-size: 16px; }
+.student-profile .prof-contact-stat span { font-size: 12px; font-weight: 600; color: var(--text-color); }
+.student-profile .prof-contact-stat small { font-size: 11px; color: var(--text-muted); }
+.student-profile .prof-contact-staff { font-size: 13px; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.student-profile .prof-contact-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--subtle-fg, var(--bg-light-gray));
+  font-weight: 600;
+  font-size: 12px;
+}
+.student-profile .prof-contact-sub { font-size: 13px; margin: 12px 0 4px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+
 .student-profile .prof-footnote {
   text-align: center;
   font-size: 11px;
@@ -1582,6 +1753,9 @@ watch([fromDate, toDate], () => {
 
   .student-profile .prof-identity { flex-direction: column; align-items: flex-start; text-align: left; }
   .student-profile .prof-identity-period { margin-left: 0; text-align: left; }
+  /* Stacked vertically, a 260px flex-basis became a 260px height: the gap. */
+  .student-profile .prof-identity-main { flex: 0 0 auto; width: 100%; }
+  .student-profile .prof-identity-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .student-profile .prof-identity-main h2 { font-size: 19px; }
 
   .student-profile .prof-attendance-top { justify-content: center; }

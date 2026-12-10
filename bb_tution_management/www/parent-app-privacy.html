@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#10284c">
+<meta name="description" content="How the {{ app_name }} Parent app collects, uses and protects your information and your child's records.">
+<title>{{ title }}</title>
+<link rel="icon" href="/assets/bb_tution_management/images/logo-192.png">
+<style>
+	:root {
+		--navy-900: #10284c; --navy-800: #1e3c72; --navy-600: #2a5298;
+		--gold: #ffd700;
+		--bg: #f5f7fb; --card: #ffffff; --ink: #0f1e38; --mute: #5a6478; --line: #e3e8f0;
+		--tint: #eaf0fa; --ok: #1d7a4a; --ok-bg: #e3f5ea; --no: #b3261e; --no-bg: #fdecea;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--bg: #0b1220; --card: #131c2e; --ink: #e8edf6; --mute: #9aa6bd; --line: #24304a;
+			--tint: #1a2740; --ok: #6fd49b; --ok-bg: #13301f; --no: #ff8a80; --no-bg: #3a1714;
+		}
+	}
+	* { box-sizing: border-box; }
+	html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 16px; }
+	body {
+		margin: 0; background: var(--bg); color: var(--ink);
+		font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
+	}
+	a { color: var(--navy-600); }
+	@media (prefers-color-scheme: dark) { a { color: #8fb4ff; } }
+
+	/* Header */
+	.hero {
+		background: linear-gradient(160deg, var(--navy-900), var(--navy-800) 60%, var(--navy-600));
+		color: #fff; padding: calc(20px + env(safe-area-inset-top)) 20px 64px;
+	}
+	.hero-in, .main { max-width: 720px; margin: 0 auto; }
+	.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
+	.brand img { width: 36px; height: 36px; object-fit: contain; }
+	.hero h1 { font-size: 30px; line-height: 1.15; margin: 28px 0 8px; letter-spacing: -.4px; }
+	.hero p { margin: 0; color: #c9d6ee; font-size: 15px; }
+	.pill {
+		display: inline-block; margin-top: 14px; padding: 4px 12px; border-radius: 99px;
+		background: rgba(255,215,0,.16); color: var(--gold); font-size: 13px; font-weight: 600;
+	}
+	.embed .hero { padding: 20px 20px 56px; }
+	.embed .brand { display: none; }
+	.embed .hero h1 { margin-top: 0; font-size: 24px; }
+
+	.main { padding: 0 16px calc(32px + env(safe-area-inset-bottom)); margin-top: -40px; }
+	.card {
+		background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+		padding: 20px; margin-bottom: 14px;
+	}
+
+	/* At a glance */
+	.glance h2 { margin: 0 0 12px; font-size: 18px; }
+	.glance ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+	.glance li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 15px; }
+	.mark {
+		width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+		font-weight: 700; font-size: 15px; line-height: 1;
+	}
+	.mark.y { background: var(--ok-bg); color: var(--ok); }
+	.mark.n { background: var(--no-bg); color: var(--no); }
+
+	/* Contents */
+	.toc { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 14px; scrollbar-width: none; }
+	.toc::-webkit-scrollbar { display: none; }
+	.toc a {
+		flex: none; text-decoration: none; color: var(--ink); background: var(--card);
+		border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; font-size: 14px; min-height: 40px;
+		display: inline-flex; align-items: center;
+	}
+
+	/* Sections */
+	section.card h2 { display: flex; gap: 12px; align-items: baseline; margin: 0 0 10px; font-size: 19px; line-height: 1.3; }
+	section.card h2 .n {
+		flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--tint);
+		color: var(--navy-600); display: grid; place-items: center; font-size: 14px;
+	}
+	@media (prefers-color-scheme: dark) { section.card h2 .n { color: #8fb4ff; } }
+	section.card h3 { font-size: 15px; margin: 18px 0 4px; }
+	section.card p { margin: 0 0 10px; }
+	section.card ul { margin: 0 0 10px; padding-left: 20px; }
+	section.card li { margin-bottom: 6px; }
+	section.card > :last-child { margin-bottom: 0; }
+
+	.data { display: grid; gap: 10px; margin-top: 6px; }
+	.data div { background: var(--tint); border-radius: 14px; padding: 12px 14px; }
+	.data b { display: block; font-size: 15px; }
+	.data span { display: block; color: var(--mute); font-size: 14px; }
+	.data em { display: block; font-style: normal; font-size: 13px; margin-top: 4px; color: var(--ink); }
+
+	.callout { border-left: 4px solid var(--gold); background: var(--tint); border-radius: 0 12px 12px 0; padding: 10px 14px; font-size: 15px; }
+
+	/* Contact */
+	.contact { background: var(--navy-900); color: #fff; border: 0; }
+	.contact h2 .n { background: rgba(255,255,255,.12); color: var(--gold) !important; }
+	.contact p { color: #c9d6ee; }
+	.btns { display: grid; gap: 10px; margin-top: 14px; }
+	.btn {
+		display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
+		border-radius: 14px; font-weight: 600; text-decoration: none; font-size: 16px;
+	}
+	.btn.primary { background: var(--gold); color: #10284c; }
+	.btn.ghost { border: 1px solid rgba(255,255,255,.3); color: #fff; }
+	.btn svg { width: 20px; height: 20px; }
+	.addr { margin-top: 12px; font-size: 14px; }
+
+	footer { text-align: center; color: var(--mute); font-size: 13px; padding: 8px 0 0; }
+	.top { display: inline-block; margin-top: 6px; min-height: 40px; padding: 8px; }
+
+	@media (min-width: 640px) {
+		.hero h1 { font-size: 38px; }
+		.card { padding: 26px 28px; }
+		.data { grid-template-columns: 1fr 1fr; }
+		.btns { grid-template-columns: 1fr 1fr; }
+	}
+	@media print {
+		.hero { background: none; color: #000; padding: 0 0 12px; }
+		.hero p, .pill { color: #333; }
+		.toc, .btns, .top { display: none; }
+		.main { margin: 0; }
+		.card, .contact { border: 1px solid #ccc; background: #fff; color: #000; break-inside: avoid; }
+	}
+</style>
+</head>
+<body class="{{ 'embed' if embed else '' }}" id="page">
+
+<header class="hero">
+	<div class="hero-in">
+		<div class="brand">
+			<img src="/assets/bb_tution_management/images/logo-mark.png" alt="" onerror="this.remove()">
+			<span>{{ app_name }} Parent</span>
+		</div>
+		<h1>Privacy Policy</h1>
+		<p>How the {{ app_name }} Parent app handles your information and your child's records.</p>
+		<span class="pill">Effective {{ effective_date }}</span>
+	</div>
+</header>
+
+<main class="main">
+
+	<div class="card glance">
+		<h2>At a glance</h2>
+		<ul>
+			<li><span class="mark y" aria-label="Yes">✓</span><span>We show you the records the academy already keeps about your child: attendance, tests, behaviour and fees.</span></li>
+			<li><span class="mark y" aria-label="Yes">✓</span><span>We use your location only when you set your home pin or tap <b>Reached Home</b>, never in the background.</span></li>
+			<li><span class="mark n" aria-label="No">✕</span><span>No ads, no analytics trackers, and we never sell or rent your data.</span></li>
+			<li><span class="mark n" aria-label="No">✕</span><span>Your information is not shared outside the academy, except with the services that run the app for us.</span></li>
+		</ul>
+	</div>
+
+	<nav class="toc" aria-label="Contents">
+		<a href="#collect">What we collect</a>
+		<a href="#use">How we use it</a>
+		<a href="#location">Location</a>
+		<a href="#share">Sharing</a>
+		<a href="#security">Security</a>
+		<a href="#retention">Retention</a>
+		<a href="#choices">Your choices</a>
+		<a href="#contact">Contact</a>
+	</nav>
+
+	<section class="card" id="about">
+		<h2><span class="n">1</span>Who we are</h2>
+		<p>The {{ app_name }} Parent app (“the app”) is provided by {{ app_name }} (“the academy”, “we”) so parents and guardians can follow their child's tuition. This policy explains what the app collects, why, and the choices you have.</p>
+		<p>The app is meant for parents and guardians aged 18 and over. Children do not sign in to it.</p>
+	</section>
+
+	<section class="card" id="collect">
+		<h2><span class="n">2</span>What we collect</h2>
+		<div class="data">
+			<div><b>Your account</b><span>Mobile number, your name and how you are related to the student. Your password is stored only as a secure hash and nobody at the academy can read it.</span></div>
+			<div><b>Your child's academy records</b><span>Name, class, batch, photo, attendance, daily performance, test marks, behaviour and discipline notes, and fee dues and receipts.</span><em>The academy already keeps these records. The app only shows them to you.</em></div>
+			<div><b>Location</b><span>The home pin you place on the map, and your location when you tap <b>Reached Home</b>.</span><em>See section 4.</em></div>
+			<div><b>Reached Home confirmations</b><span>The date and time you confirmed, which parent number confirmed, and how far that was from the home pin.</span></div>
+			<div><b>Device and app details</b><span>Phone model, platform (Android or iOS), app version, a device ID, a notification token and when you last used the app.</span></div>
+		</div>
+		<p style="margin-top:14px">We do not access your contacts, photos, messages, microphone or camera.</p>
+	</section>
+
+	<section class="card" id="use">
+		<h2><span class="n">3</span>How we use it</h2>
+		<ul>
+			<li>To sign you in and keep your account secure. This includes blocking repeated wrong passwords.</li>
+			<li>To show you every child linked to your mobile number. Brothers and sisters appear under one login.</li>
+			<li>To let you confirm that your child reached home safely after class, and to tell the academy.</li>
+			<li>To send reminders and notices from the academy, such as Reached Home reminders and fee dues.</li>
+			<li>To let you download fee receipts.</li>
+			<li>To check which app versions are in use and fix problems.</li>
+		</ul>
+		<p class="callout">We use your information only to run the app and the tuition it supports. We do not use it for advertising or profiling.</p>
+	</section>
+
+	<section class="card" id="location">
+		<h2><span class="n">4</span>Location</h2>
+		<p>The app asks for your location only when you use one of these features, and explains why first:</p>
+		<h3>Home Location</h3>
+		<p>You drag a pin to your house or use your phone's GPS. The pin is saved on your child's record and helps the academy plan for their safety. You can move the pin at any time. The academy keeps a log of every change.</p>
+		<h3>Reached Home</h3>
+		<p>When you tap <b>Reached Home</b>, the app records your location at that moment to check that it is near the home pin.</p>
+		<p>The app never tracks your location in the background. If you deny location permission, everything else in the app still works.</p>
+	</section>
+
+	<section class="card" id="share">
+		<h2><span class="n">5</span>Who can see your information</h2>
+		<ul>
+			<li><b>Academy staff</b> who teach or look after your child, and the office staff who manage accounts and fees.</li>
+			<li><b>The services that run the app for us:</b> our software and hosting provider, Google Maps (to show the map on the Home Location screen) and Google Firebase or Apple Push Notification service (to deliver notifications). They act only on our instructions.</li>
+			<li><b>Authorities</b>, only when the law requires it.</li>
+		</ul>
+		<p>Other parents never see your child's records. Staff notes from calls and meetings are not shown in the app. The app shows only that a call or meeting took place.</p>
+	</section>
+
+	<section class="card" id="security">
+		<h2><span class="n">6</span>How we protect it</h2>
+		<ul>
+			<li>All data is sent over encrypted HTTPS connections.</li>
+			<li>Passwords and sign-in tokens are stored only as secure hashes.</li>
+			<li>After 5 wrong passwords, the number is locked for 15 minutes.</li>
+			<li>Student photos and fee receipts are private files, delivered only to a linked parent.</li>
+			<li>Parent mobile numbers are partly hidden on screen (98******11).</li>
+			<li>If the office resets your password or disables your account, every phone signed in to it is signed out.</li>
+		</ul>
+	</section>
+
+	<section class="card" id="retention">
+		<h2><span class="n">7</span>How long we keep it</h2>
+		<ul>
+			<li><b>Sign-in sessions</b> end after 180 days without use, or right away when you sign out.</li>
+			<li><b>Your app account</b> stays open while your child studies at the academy. We disable it when they leave.</li>
+			<li><b>Academic, attendance and fee records</b> are kept as part of the academy's normal records, as long as they are needed or the law requires.</li>
+		</ul>
+	</section>
+
+	<section class="card" id="choices">
+		<h2><span class="n">8</span>Your choices</h2>
+		<ul>
+			<li><b>Change your password</b> at any time in Settings. Your other phones are then signed out.</li>
+			<li><b>Sign out of all devices</b> from Settings.</li>
+			<li><b>Move or remove your home pin</b>, or turn off location permission in your phone's settings.</li>
+			<li><b>Turn off notifications</b> in the app or in your phone's settings.</li>
+			<li><b>Correct your details.</b> Ask the academy office to fix a wrong name or number.</li>
+			<li><b>Delete your account.</b> Ask the academy office or call the number below. We will close your app account, sign out every device and delete your sessions and device details. Your child's academic and fee records stay with the academy as part of its records.</li>
+		</ul>
+	</section>
+
+	<section class="card" id="changes">
+		<h2><span class="n">9</span>Changes to this policy</h2>
+		<p>If we change this policy, we will update the date at the top of this page. If a change is important, we will also tell you in the app.</p>
+	</section>
+
+	<section class="card contact" id="contact">
+		<h2><span class="n">10</span>Contact us</h2>
+		<p>For questions about your privacy, or to request a correction or deletion, contact the {{ app_name }} office.</p>
+		<div class="btns">
+			{% if support_mobile %}
+			<a class="btn primary" href="tel:{{ support_tel }}">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.8 2z"/></svg>
+				Call {{ support_mobile }}
+			</a>
+			{% endif %}
+			{% if support_email %}
+			<a class="btn {{ 'ghost' if support_mobile else 'primary' }}" href="mailto:{{ support_email }}?subject=Parent%20app%20privacy">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+				{{ support_email }}
+			</a>
+			{% endif %}
+		</div>
+		{% if address %}<p class="addr">{{ address }}</p>{% endif %}
+		{% if not support_mobile and not support_email %}<p class="addr">You can also visit the academy office during class hours.</p>{% endif %}
+	</section>
+
+	<footer>
+		© {{ frappe.utils.nowdate()[:4] }} {{ app_name }}<br>
+		<a class="top" href="#page">Back to top</a>
+	</footer>
+</main>
+</body>
+</html>

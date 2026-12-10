@@ -208,6 +208,9 @@ def get_student_profile(student, from_date=None, to_date=None):
 	return {
 		"student": {
 			**details,
+			"school_board": frappe.db.get_value("School", details.school_name, "board")
+			if details.school_name
+			else None,
 			# A rejoined student keeps the date they last left; the profile
 			# only treats it as "left on" while they are still discontinued.
 			"discontinued__date": details.discontinued__date if details.status == "Discontinued" else None,
@@ -222,6 +225,7 @@ def get_student_profile(student, from_date=None, to_date=None):
 		"behaviour": behaviour,
 		"tests": tests,
 		"timeline": _get_timeline(student, from_date, to_date, can_attendance, can_performance),
+		"contact": _get_parent_contact(student, from_date, to_date),
 		"highlights": _build_highlights(details, attendance, performance, behaviour, tests),
 	}
 
@@ -254,6 +258,125 @@ def _discontinue_history(details):
 		)
 	history.sort(key=lambda h: getdate(h["discontinued_date"] or h["rejoined_date"]), reverse=True)
 	return history
+
+
+def _get_parent_contact(student, from_date, to_date):
+	"""Every call home and every time the parents met the staff.
+
+	Calls live in two places: each Parent Call Log, and the first call a
+	Student Mistake Record asks for (stored on the record itself; later calls
+	on it become Parent Call Logs). Meetings likewise: the Attendance Parent
+	Meeting and the Student Mistake Record. A "Closed" call log is staff
+	closing the work with nobody spoken to, so it is not a call. The lists
+	cover the report period;
+	the all-time totals let staff say "this is the 4th meeting this year".
+	"""
+	can_calls = frappe.has_permission("Parent Call Log", "read")
+	can_mistakes = frappe.has_permission("Student Mistake Record", "read")
+	can_meetings = frappe.has_permission("Attendance Parent Meeting", "read")
+	values = {"student": student, "from_date": from_date, "to_date": to_date}
+
+	def _rows(query, enabled):
+		return frappe.db.sql(query, values, as_dict=True) if enabled else []
+
+	calls = [
+		{
+			"on": r.called_on,
+			"source": r.call_for or "Call",
+			"status": r.call_status or "Attended",
+			"called_by": r.called_by,
+			"spoken_to": " — ".join(filter(None, [r.spoken_to, r.spoken_to_name])),
+			"notes": r.call_notes or "",
+		}
+		for r in _rows(
+			"""
+			SELECT called_on, call_for, call_status, called_by, spoken_to, spoken_to_name, call_notes
+			FROM `tabParent Call Log`
+			WHERE student = %(student)s AND called_on IS NOT NULL
+				AND IFNULL(call_status, 'Attended') != 'Closed'
+			""",
+			can_calls,
+		)
+	]
+	calls += [
+		{
+			"on": r.called_on,
+			"source": "Mistakes",
+			"status": "Attended",
+			"called_by": r.called_by,
+			"spoken_to": " — ".join(filter(None, [r.spoken_to, r.spoken_to_name])),
+			"notes": r.call_notes or "",
+		}
+		for r in _rows(
+			"""
+			SELECT called_on, called_by, spoken_to, spoken_to_name, call_notes
+			FROM `tabStudent Mistake Record`
+			WHERE student = %(student)s AND call_done = 1 AND called_on IS NOT NULL
+			""",
+			can_mistakes,
+		)
+	]
+
+	meetings = [
+		{
+			"on": r.meeting_on or r.month_start,
+			"source": "Attendance",
+			"met_staff": r.met_staff,
+			"notes": r.meeting_notes or "",
+		}
+		for r in _rows(
+			"""
+			SELECT meeting_on, month_start, met_staff, meeting_notes
+			FROM `tabAttendance Parent Meeting`
+			WHERE student = %(student)s AND meeting_done = 1
+			""",
+			can_meetings,
+		)
+	]
+	meetings += [
+		{
+			"on": r.meeting_on or r.month_start,
+			"source": "Mistakes",
+			"met_staff": r.met_staff,
+			"notes": r.meeting_notes or "",
+		}
+		for r in _rows(
+			"""
+			SELECT meeting_on, month_start, met_staff, meeting_notes
+			FROM `tabStudent Mistake Record`
+			WHERE student = %(student)s AND meeting_done = 1
+			""",
+			can_mistakes,
+		)
+	]
+
+	def _in_range(row):
+		return row["on"] and from_date <= getdate(row["on"]) <= to_date
+
+	calls_in_range = sorted(filter(_in_range, calls), key=lambda r: str(r["on"]), reverse=True)
+	meetings_in_range = sorted(filter(_in_range, meetings), key=lambda r: str(r["on"]), reverse=True)
+
+	staff_tally = {}
+	for m in meetings:
+		staff = m["met_staff"] or "Not recorded"
+		staff_tally[staff] = staff_tally.get(staff, 0) + 1
+
+	return {
+		"calls": calls_in_range,
+		"meetings": meetings_in_range,
+		"totals": {
+			"calls": len(calls_in_range),
+			"answered": sum(1 for c in calls_in_range if c["status"] == "Attended"),
+			"meetings": len(meetings_in_range),
+			"calls_all_time": len(calls),
+			"meetings_all_time": len(meetings),
+			"last_meeting_on": max((m["on"] for m in meetings if m["on"]), default=None, key=str),
+		},
+		"meetings_by_staff": [
+			{"staff": staff, "count": count}
+			for staff, count in sorted(staff_tally.items(), key=lambda kv: (-kv[1], kv[0]))
+		],
+	}
 
 
 def _empty_attendance():

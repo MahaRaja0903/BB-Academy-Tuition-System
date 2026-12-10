@@ -205,6 +205,7 @@ const PAYMENT_REPORT_CARDS = {
 	balance: { title: __("Balance"), icon: "🤲", color: "#d93a3a" },
 	discount: { title: __("Offers & Discounts"), icon: "🏷️", color: "#12938f" },
 	coupon: { title: __("Coupon Used"), icon: "🎟️", color: "#c99a06" },
+	no_fee: { title: __("No Fee"), icon: "🎁", color: NO_FEE_COLOR },
 	cash: { title: __("Cash"), icon: "💸", color: "#2f8de0" },
 	gpay: { title: __("GPay"), icon: "📱", color: "#f26b1d" },
 	scanner: { title: __("Scanner"), icon: "🔳", color: "#8e3bb0" },
@@ -223,7 +224,7 @@ function patch_summary_cards(report) {
 		}
 		this.$summary.html(build_summary_cards(data)).show();
 
-		// A count on the Balance, Discount and Coupon cards opens the list of
+		// A count on the Balance, Discount, Coupon and No Fee cards opens the list of
 		// the students behind it.
 		this.$summary.find(".pr-card-clickable").on("click", e => {
 			show_card_students(this, $(e.currentTarget).attr("data-card"));
@@ -237,12 +238,15 @@ const PAYMENT_REPORT_CARD_STUDENTS = {
 	balance: { fieldname: "balance_amount", label: __("Balance Amount") },
 	discount: { fieldname: "discount_amount", label: __("Discount Amount") },
 	coupon: { fieldname: "coupon_amount", label: __("Coupon Amount") },
+	no_fee: { fieldname: "no_fee_amount", label: __("Waived Amount"), filter: row => row.no_fee },
 };
 
 function show_card_students(report, key) {
 	const card = PAYMENT_REPORT_CARDS[key];
-	const { fieldname, label } = PAYMENT_REPORT_CARD_STUDENTS[key];
-	const rows = (report.data || []).filter(row => !row.is_summary && flt(row[fieldname]) > 0);
+	const { fieldname, label, filter } = PAYMENT_REPORT_CARD_STUDENTS[key];
+	const rows = (report.data || []).filter(
+		row => !row.is_summary && (filter ? filter(row) : flt(row[fieldname]) > 0)
+	);
 	const esc = frappe.utils.escape_html;
 
 	const body = rows.length
@@ -297,8 +301,9 @@ function build_summary_cards(data) {
 
 	const cards = Object.keys(grouped).map((key, index) => {
 		const card = PAYMENT_REPORT_CARDS[key] || { title: key, icon: "", color: "#6c7680" };
-		// Four cards on the first line, the three payment modes below them.
-		const span = index < 4 ? 3 : 4;
+		// Four cards to a line: received, balance, discount and coupon first,
+		// then No Fee and the three payment modes.
+		const span = 3;
 		const figures = grouped[key]
 			.map(item => {
 				const value =

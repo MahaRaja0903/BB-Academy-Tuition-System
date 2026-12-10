@@ -12,6 +12,7 @@ declare module 'vue' {
     BottomNav: typeof import('./src/components/BottomNav.vue')['default']
     CallOutcomeModal: typeof import('./src/components/CallOutcomeModal.vue')['default']
     ComplaintModal: typeof import('./src/components/ComplaintModal.vue')['default']
+    EndClassModal: typeof import('./src/components/EndClassModal.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SyllabusEditor: typeof import('./src/components/SyllabusEditor.vue')['default']

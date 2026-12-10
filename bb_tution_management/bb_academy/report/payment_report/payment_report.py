@@ -148,6 +148,7 @@ def get_data(filters):
 			s.reason_for_discounting_monthly_fees,
 			fi.discount_amount,
 			fi.coupon_amount,
+			fi.monthly_fee,
 			fi.paid_amount,
 			fi.balance_amount,
 			fi.payment_method,
@@ -239,6 +240,9 @@ def get_data(filters):
 				# the way a balance is.
 				no_fee=int(invoice.no_fee),
 				no_fee_reason=invoice.no_fee_reason or "",
+				# What a No Fee invoice let off: its Actual Amount, the fee the
+				# waived months would otherwise have cost.
+				no_fee_amount=flt(invoice.monthly_fee) if invoice.no_fee else 0.0,
 				gender=invoice.gender,
 				# The batch has no column of its own; it rides on the standard,
 				# as in "10TH - I".
@@ -297,6 +301,8 @@ def get_totals(rows):
 		discount_count=0,
 		coupon_total=0.0,
 		coupon_count=0,
+		no_fee_total=0.0,
+		no_fee_count=0,
 		mode_totals={mode: 0.0 for mode in PAYMENT_MODES},
 		mode_counts={mode: 0 for mode in PAYMENT_MODES},
 	)
@@ -315,6 +321,10 @@ def get_totals(rows):
 		if flt(row.coupon_amount) > 0:
 			totals.coupon_total += flt(row.coupon_amount)
 			totals.coupon_count += 1
+
+		if row.no_fee:
+			totals.no_fee_total += flt(row.no_fee_amount)
+			totals.no_fee_count += 1
 
 		for mode, amount in row.mode_amounts.items():
 			if flt(amount) > 0:
@@ -349,6 +359,11 @@ def get_summary_rows(totals):
 		frappe._dict(
 			student_name=_("Coupon Total (Count: {0})").format(totals.coupon_count),
 			coupon_amount=totals.coupon_total,
+			is_summary=1,
+		),
+		frappe._dict(
+			student_name=_("No Fee Total (Count: {0})").format(totals.no_fee_count),
+			amount_paid=totals.no_fee_total,
 			is_summary=1,
 		),
 	]
@@ -396,6 +411,8 @@ def get_report_summary(totals):
 		count("discount", _("Discount Count"), totals.discount_count),
 		money("coupon", _("Coupon Total"), totals.coupon_total),
 		count("coupon", _("Coupon Count"), totals.coupon_count),
+		money("no_fee", _("No Fee Total"), totals.no_fee_total, "Orange"),
+		count("no_fee", _("No Fee Count"), totals.no_fee_count),
 		money("cash", _("Cash Total"), totals.mode_totals[CASH]),
 		count("cash", _("Cash Count"), totals.mode_counts[CASH]),
 		money("gpay", _("GPay Total"), totals.mode_totals[GPAY]),
