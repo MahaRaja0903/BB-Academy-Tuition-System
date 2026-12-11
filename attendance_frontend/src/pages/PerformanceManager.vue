@@ -1324,7 +1324,14 @@ const fullMarkFrom = computed(() => {
   return threshold <= 0 || threshold <= (setup.pass_marks || 0) ? total : threshold
 })
 
-const gradedCount = computed(() => students.value.filter((s) => s.result).length)
+// One rule for "not graded yet", shared by the KPI cards, the Pending filter and
+// the default list: no result, or a result this category does not offer.
+const resultValues = computed(() => new Set(allResultOptions.value.map((r) => r.value)))
+function isPending(result) {
+  return !result || !resultValues.value.has(result)
+}
+
+const gradedCount = computed(() => students.value.filter((s) => !isPending(s.result)).length)
 
 // The syllabus helpers below copy a block list rather than share it, so editing
 // a student's copy in a modal never leaks into the batch setup (or back).
@@ -1421,10 +1428,10 @@ const kpis = computed(() => {
 // Same rule as the attendance page: an explicit KPI filter wins, otherwise
 // "Show Completed" decides whether graded students stay listed.
 function visibleForResult(result) {
-  if (resultFilter.value === 'Pending') return !result
+  if (resultFilter.value === 'Pending') return isPending(result)
   if (resultFilter.value === 'Total') return true
   if (resultFilter.value) return result === resultFilter.value
-  return showCompleted.value ? true : !result
+  return showCompleted.value ? true : isPending(result)
 }
 
 const resultFiltered = computed(() => students.value.filter((s) => visibleForResult(s.result)))
@@ -1627,7 +1634,13 @@ function subjectsFor(student) {
   return subjects.value.filter((s) => !restricted.has(s) || own.has(s))
 }
 
+// Switching category / batch / date quickly fires several loads; only the
+// latest may land, or an older category's rows get read with this category's
+// grades (Study's "Excellent" counted as H.W Pending, yet hidden as graded).
+let loadSeq = 0
+
 async function loadStudents() {
+  const seq = ++loadSeq
   if (!standard.value || !batch.value || !category.value || !date.value) {
     students.value = []
     session.value = null
@@ -1650,6 +1663,7 @@ async function loadStudents() {
       gender: gender.value || undefined,
       session_name: sessionParam(),
     })
+    if (seq !== loadSeq) return
     tests.value = res.tests || []
     if (config.value.multiSession) {
       // The Test was removed by someone else — drop back to "New Test".
@@ -1666,17 +1680,20 @@ async function loadStudents() {
     session.value = res.session || null
     specialClass.value = res.special_class || null
     students.value = res.students || []
-    summary.value = res.summary || {}
+    // Counted from the same rows the list shows, so the cards never disagree with it.
+    recomputeSummary()
     groupSubjects.value = res.group_subjects || {}
     totalStudents.value = res.total_students || 0
     attendanceMarked.value = res.attendance_marked || 0
     rememberLessonTitles(res.lesson_titles)
     applySessionToForm(res.session)
   } catch (e) {
+    if (seq !== loadSeq) return
     saveError.value = errorText(e, 'Failed to load students')
     students.value = []
+    recomputeSummary()
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -1726,8 +1743,8 @@ function recomputeSummary() {
   })
   next.pending = 0
   students.value.forEach((s) => {
-    if (s.result && next[s.result] !== undefined) next[s.result]++
-    else next.pending++
+    if (isPending(s.result)) next.pending++
+    else next[s.result]++
   })
   next.total = students.value.length
   summary.value = next

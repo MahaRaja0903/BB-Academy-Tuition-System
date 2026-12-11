@@ -37,9 +37,6 @@
   "skills_any",
   "column_break_epmc",
   "achievement",
-  "kit_checklist_section",
-  "kit_checklist_html",
-  "kit_items",
   "section_break_zaum",
   "attendance_batch_set",
   "attendance_batch",
@@ -86,15 +83,6 @@
   "street_name",
   "address_section",
   "address",
-  "location_section",
-  "latitude",
-  "column_break_geo",
-  "longitude",
-  "section_break_reach_home",
-  "enable_reached_home",
-  "average_minutes_to_home",
-  "column_break_reach_home",
-  "reached_home_trips",
   "section_break_ezea",
   "payment_details",
   "yearly_fees_student",
@@ -104,7 +92,20 @@
   "yearly_fees_pending_amount",
   "yearly_fees_auto_calculated",
   "section_break_frjg",
-  "yearly_payment_details"
+  "yearly_payment_details",
+  "kit_location_tab",
+  "kit_checklist_section",
+  "kit_checklist_html",
+  "kit_items",
+  "location_section",
+  "latitude",
+  "column_break_geo",
+  "longitude",
+  "section_break_reach_home",
+  "enable_reached_home",
+  "average_minutes_to_home",
+  "column_break_reach_home",
+  "reached_home_trips"
  ],
  "fields": [
   {
@@ -666,6 +667,11 @@
    "hidden": 1,
    "label": "Kit Items",
    "options": "Student Kit Item"
+  },
+  {
+   "fieldname": "kit_location_tab",
+   "fieldtype": "Tab Break",
+   "label": "Kit & Location"
   }
  ],
  "image_field": "image",
@@ -676,7 +682,7 @@
    "link_fieldname": "student"
   }
  ],
- "modified": "2026-12-10 10:00:00.000000",
+ "modified": "2026-12-10 19:30:00.000000",
  "modified_by": "Administrator",
  "module": "BB Academy",
  "name": "Student",

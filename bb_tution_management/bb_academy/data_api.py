@@ -6,6 +6,7 @@ Call with a Frappe API key of a user that can read the doctypes:
 	GET /api/method/bb_tution_management.bb_academy.data_api.get_performance_data
 	GET /api/method/bb_tution_management.bb_academy.data_api.get_student_data
 	GET /api/method/bb_tution_management.bb_academy.data_api.get_student_filter_options
+	GET /api/method/bb_tution_management.bb_academy.data_api.get_student_counts
 	Authorization: token <api_key>:<api_secret>
 
 The data feeds are paginated with `start` / `page_length` and return
@@ -268,3 +269,25 @@ def get_student_filter_options(status="Active"):
 		"batches": distinct("current_batch"),
 		"genders": distinct("gender"),
 	}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_student_counts(status="Active"):
+	"""Student head-counts by standard, current batch and gender (used by BB Class Capacity).
+
+	Returns `{"data": [{"standard", "batch", "gender", "count"}, ...]}`, one row per
+	combination that has students. No names or other personal details are returned.
+	`status` defaults to Active; pass `status=` (empty) for every status.
+	"""
+	if not frappe.has_permission("Student", "read"):
+		frappe.throw("No permission to read student records", frappe.PermissionError)
+
+	rows = frappe.get_list(
+		"Student",
+		filters=_student_filters(status, None, None, None),
+		fields=["standard", "current_batch as batch", "gender", "count(name) as count"],
+		group_by="standard, current_batch, gender",
+		order_by="standard asc, current_batch asc, gender asc",
+		limit_page_length=0,
+	)
+	return {"data": [{**row, "count": cint(row["count"])} for row in rows]}
