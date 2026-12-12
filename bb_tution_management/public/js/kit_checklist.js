@@ -91,6 +91,13 @@ window.bb_kit_checklist = (() => {
 						data-item="${esc(item)}" data-field="size" value="${esc(row.size)}"
 						placeholder="${__("e.g. 28, M, XL")}">`
 					: esc(row.size) || `<span class="text-muted">—</span>`;
+			const count_cell = !needs_size
+				? `<span class="text-muted">—</span>`
+				: editable
+					? `<input type="number" min="0" step="1" class="form-control input-xs kit-input kit-count"
+						data-item="${esc(item)}" data-field="count" value="${row.count ? esc(row.count) : ""}"
+						placeholder="${__("Qty")}">`
+					: (row.count ? esc(row.count) : `<span class="text-muted">—</span>`);
 			const remarks_cell = editable
 				? `<input type="text" class="form-control input-xs kit-input"
 					data-item="${esc(item)}" data-field="remarks" value="${esc(row.remarks)}"
@@ -102,6 +109,7 @@ window.bb_kit_checklist = (() => {
 					<td class="text-muted">${i + 1}</td>
 					<td><span class="kit-icon">${ICONS[item]}</span> <b>${__(item)}</b>${needs_size ? ` <span class="text-danger">*</span>` : ""}</td>
 					<td>${size_cell}</td>
+					<td>${count_cell}</td>
 					<td>${status_cell(frm, item, row, editable)}</td>
 					<td>${row.given_date ? frappe.datetime.str_to_user(row.given_date) : `<span class="text-muted">—</span>`}</td>
 					<td>${remarks_cell}</td>
@@ -129,6 +137,7 @@ window.bb_kit_checklist = (() => {
 				.bb-kit-table .kit-row-given { background: var(--bg-green, #e4f5e9); }
 				.bb-kit-table .kit-row-pending { background: var(--bg-orange, #fff1e7); }
 				.bb-kit-table .kit-input { max-width: 180px; }
+				.bb-kit-table .kit-count { max-width: 80px; }
 				.bb-kit-table .kit-missing { border-color: var(--red-500, #e03636); }
 			</style>
 			<div class="bb-kit-checklist">
@@ -138,6 +147,7 @@ window.bb_kit_checklist = (() => {
 						<th style="width:36px">#</th>
 						<th>${__("Item")}</th>
 						<th>${__("Size")}</th>
+						<th>${__("Count")}</th>
 						<th>${__("Status")}</th>
 						<th>${__("Given Date")}</th>
 						<th>${__("Remarks")}</th>
@@ -159,7 +169,10 @@ window.bb_kit_checklist = (() => {
 		});
 
 		field.$wrapper.find(".kit-input").on("change", function () {
-			set(frm, $(this).data("item"), $(this).data("field"), ($(this).val() || "").trim());
+			const fieldname = $(this).data("field");
+			let value = ($(this).val() || "").trim();
+			if (fieldname === "count") value = Math.max(0, cint(value)) || null;
+			set(frm, $(this).data("item"), fieldname, value);
 			if ($(this).data("field") === "size") $(this).toggleClass("kit-missing", !$(this).val());
 		});
 	}

@@ -168,18 +168,18 @@
             </span>
           </div>
           <div class="prof-identity-counts">
-            <div class="prof-identity-count">
+            <button type="button" class="prof-identity-count is-clickable" @click="openContact('calls')">
               <i class="fa fa-phone"></i>
               <strong>{{ contact.totals.calls_all_time }}</strong>
               <span>Calls to parents</span>
-              <small>{{ contact.totals.calls }} this period</small>
-            </div>
-            <div class="prof-identity-count">
+              <small>{{ contact.totals.calls }} this period · View</small>
+            </button>
+            <button type="button" class="prof-identity-count is-clickable" @click="openContact('meetings')">
               <i class="fa fa-handshake-o"></i>
               <strong>{{ contact.totals.meetings_all_time }}</strong>
               <span>Parent meetings</span>
-              <small>{{ contact.totals.meetings }} this period</small>
-            </div>
+              <small>{{ contact.totals.meetings }} this period · View</small>
+            </button>
           </div>
         </div>
 
@@ -533,6 +533,76 @@
         </p>
       </section>
 
+      <!-- ===== Calls / meetings detail popup ===== -->
+      <div v-if="contactModal" class="prof-modal-backdrop" @click.self="contactModal = ''">
+        <div class="prof-modal" role="dialog" aria-modal="true">
+          <div class="prof-modal-head">
+            <h3>
+              <i class="fa" :class="contactModal === 'calls' ? 'fa-phone' : 'fa-handshake-o'"></i>
+              {{ contactModal === 'calls' ? 'Calls to Parents' : 'Parent Meetings' }}
+              <small>{{ student.student_name }}</small>
+            </h3>
+            <button type="button" class="prof-modal-close" @click="contactModal = ''" aria-label="Close">
+              <i class="fa fa-times"></i>
+            </button>
+          </div>
+          <div class="prof-modal-tabs">
+            <button type="button" :class="{ active: contactScope === 'all' }" @click="contactScope = 'all'">
+              All time ({{ modalCount('all') }})
+            </button>
+            <button type="button" :class="{ active: contactScope === 'period' }" @click="contactScope = 'period'">
+              This period ({{ modalCount('period') }})
+            </button>
+          </div>
+
+          <div class="prof-modal-body">
+            <template v-if="contactModal === 'calls'">
+              <div
+                v-for="(c, i) in modalRows"
+                :key="`dc${i}`"
+                class="prof-contact-entry"
+                :class="{ 'is-concern': c.status !== 'Attended' }"
+              >
+                <div class="prof-contact-entry-head">
+                  <span class="prof-contact-entry-date"><i class="fa fa-calendar"></i> {{ prettyDateTime(c.on) }}</span>
+                  <span class="prof-contact-entry-tag">{{ c.source }}</span>
+                  <span class="prof-contact-entry-status" :class="{ 'is-concern': c.status !== 'Attended' }">
+                    {{ c.status === 'Attended' ? 'Answered' : c.status }}
+                  </span>
+                </div>
+                <div class="prof-contact-entry-meta">
+                  <span v-if="c.called_by"><b>Called by:</b> {{ c.called_by }}</span>
+                  <span v-if="c.spoken_to"><b>Spoke to:</b> {{ c.spoken_to }}</span>
+                </div>
+                <p class="prof-contact-entry-notes" :class="{ 'is-empty': !c.notes }">
+                  {{ c.notes || 'No notes recorded for this call.' }}
+                </p>
+              </div>
+            </template>
+            <template v-else>
+              <div v-for="(m, i) in modalRows" :key="`dm${i}`" class="prof-contact-entry">
+                <div class="prof-contact-entry-head">
+                  <span class="prof-contact-entry-date">
+                    <i class="fa fa-calendar"></i> {{ m.on ? prettyDateTime(m.on) : 'Date not recorded' }}
+                  </span>
+                  <span class="prof-contact-entry-tag">{{ m.source }}</span>
+                </div>
+                <div class="prof-contact-entry-meta">
+                  <span><b>Met:</b> {{ m.met_staff || 'Not recorded' }}</span>
+                </div>
+                <p class="prof-contact-entry-notes" :class="{ 'is-empty': !m.notes }">
+                  {{ m.notes || 'No notes recorded for this meeting.' }}
+                </p>
+              </div>
+            </template>
+            <p v-if="!modalRows.length" class="prof-muted">
+              No {{ contactModal === 'calls' ? 'calls' : 'meetings' }}
+              {{ contactScope === 'period' ? 'in this period' : 'recorded yet' }}.
+            </p>
+          </div>
+        </div>
+      </div>
+
       <!-- ===== Recent activity ===== -->
       <section v-if="profile.timeline.length" class="prof-card">
         <h3 class="prof-card-title"><i class="fa fa-history"></i> Recent Activity</h3>
@@ -643,9 +713,34 @@ const contact = computed(
     profile.value?.contact || {
       calls: [],
       meetings: [],
+      all_calls: [],
+      all_meetings: [],
       meetings_by_staff: [],
       totals: { calls: 0, answered: 0, meetings: 0, calls_all_time: 0, meetings_all_time: 0 },
     }
+)
+
+// Detail popup behind the "Calls to parents" / "Parent meetings" tiles.
+const contactModal = ref('') // '', 'calls' or 'meetings'
+const contactScope = ref('all') // 'all' or 'period'
+
+function openContact(kind) {
+  contactModal.value = kind
+  contactScope.value = 'all'
+}
+
+function contactRows(kind, scope) {
+  const c = contact.value
+  if (scope === 'period') return (kind === 'calls' ? c.calls : c.meetings) || []
+  return (kind === 'calls' ? c.all_calls : c.all_meetings) || []
+}
+
+function modalCount(scope) {
+  return contactRows(contactModal.value, scope).length
+}
+
+const modalRows = computed(() =>
+  contactModal.value ? contactRows(contactModal.value, contactScope.value) : []
 )
 
 const recordedCategories = computed(() =>
@@ -1211,6 +1306,104 @@ watch([fromDate, toDate], () => {
   border-radius: 8px;
   background: var(--subtle-fg, var(--bg-light-gray, #f8f9fa));
 }
+.student-profile button.prof-identity-count {
+  font: inherit;
+  text-align: left;
+  width: 100%;
+}
+.student-profile .prof-identity-count.is-clickable { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.student-profile .prof-identity-count.is-clickable:hover,
+.student-profile .prof-identity-count.is-clickable:focus-visible {
+  border-color: var(--primary, #2490ef);
+  box-shadow: 0 0 0 2px rgba(36, 144, 239, .15);
+  outline: none;
+}
+
+/* ---- calls / meetings detail popup ---- */
+.student-profile .prof-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(0, 0, 0, .45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.student-profile .prof-modal {
+  background: var(--card-bg, #fff);
+  border-radius: 10px;
+  width: min(680px, 100%);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .25);
+}
+.student-profile .prof-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+.student-profile .prof-modal-head h3 { margin: 0; font-size: 16px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.student-profile .prof-modal-head h3 small { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.student-profile .prof-modal-close {
+  border: none;
+  background: none;
+  font-size: 18px;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.student-profile .prof-modal-tabs { display: flex; gap: 6px; padding: 10px 16px 0; }
+.student-profile .prof-modal-tabs button {
+  border: 1px solid var(--border-color);
+  background: none;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text-color);
+}
+.student-profile .prof-modal-tabs button.active {
+  background: var(--primary, #2490ef);
+  border-color: var(--primary, #2490ef);
+  color: #fff;
+}
+.student-profile .prof-modal-body { padding: 12px 16px 16px; overflow-y: auto; }
+.student-profile .prof-contact-entry {
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--prof-good);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.student-profile .prof-contact-entry.is-concern { border-left-color: var(--prof-bad); }
+.student-profile .prof-contact-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.student-profile .prof-contact-entry-date { font-weight: 700; color: var(--heading-color); font-size: 13px; }
+.student-profile .prof-contact-entry-date i { color: var(--text-muted); margin-right: 2px; }
+.student-profile .prof-contact-entry-tag {
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-light-gray, #f3f3f3);
+  color: var(--text-muted);
+}
+.student-profile .prof-contact-entry-status { font-size: 12px; font-weight: 700; color: var(--prof-good); margin-left: auto; }
+.student-profile .prof-contact-entry-status.is-concern { color: var(--prof-bad); }
+.student-profile .prof-contact-entry-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; margin-top: 6px; color: var(--text-color); }
+.student-profile .prof-contact-entry-notes {
+  margin: 8px 0 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  color: var(--text-color);
+  background: var(--subtle-fg, #f8f9fa);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.student-profile .prof-contact-entry-notes.is-empty { color: var(--text-muted); font-style: italic; }
+
 .student-profile .prof-identity-count i { grid-area: icon; color: var(--gray-500); }
 .student-profile .prof-identity-count strong { grid-area: num; font-size: 20px; line-height: 1.1; color: var(--heading-color); }
 .student-profile .prof-identity-count span { grid-area: label; font-size: 12px; font-weight: 600; color: var(--text-color); }

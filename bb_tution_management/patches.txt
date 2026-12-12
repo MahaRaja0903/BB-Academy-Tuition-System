@@ -16,3 +16,4 @@ bb_tution_management.patches.pending_call_works_start
 bb_tution_management.patches.tag_discontinued_absences
 bb_tution_management.patches.restore_discontinued_date_after_rejoin
 bb_tution_management.patches.seed_tuition_timings
+bb_tution_management.patches.mark_student_kit_given

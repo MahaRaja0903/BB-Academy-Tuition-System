@@ -235,6 +235,14 @@ Students are ranked on **VLP points** (the academy's calculation): Study (Excell
 - Sections for late permissions and discipline permissions. Hide each one if it is empty.
 - Tone: supportive, not punitive.
 
+### 5.12a Homework
+
+`homework.get_homework`.
+
+- **To do** section first: `upcoming` (homework due today or later), one card each: subject chip, title, `description`, and `due_label` ("Due today" is highlighted). Empty state: "No homework pending 🎉".
+- Below it a month picker (`months`) and the `homework` list for that month, grouped by `date`, newest first.
+- Homework is allocated by the academy to the child's standard, batch and gender; the app only shows what the API returns.
+
 ### 5.13 Fees
 
 `fees.get_fees`.
@@ -431,6 +439,15 @@ Error body example:
            follow_up:[{step, done, on}], last_mistake_on}
   ```
   `this_month` may hold only `{month, mistakes, style, message, follow_up}` when there are no mistakes.
+
+**homework.py**
+
+- `GET homework.get_homework?student=&month=`: returns
+  ```
+  {student, month, months, upcoming:[Homework], homework:[Homework]}
+  Homework = {id, date, due_date, subject|null, title, description, due_label, is_due, is_today}
+  ```
+  `upcoming` = due today or later, soonest first. `homework` = given in `month`, newest first. `due_date` falls back to `date` when no due date was set.
 
 **fees.py**
 

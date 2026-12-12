@@ -12,6 +12,10 @@ from bb_tution_management.bb_academy.doctype.fee_invoice.fee_invoice import (
 	STARTING_PAYMENT,
 )
 
+# A yearly-fee invoice has no month rows: it is paid against the student's
+# yearly fee as a whole, so it is labelled as such rather than as a month.
+YEARLY_FEE = "Yearly Fee"
+
 # The forms the money can come in as. The Fee Invoice records which one was used;
 # invoices taken before that field existed carry nothing against it, and all of
 # those were collected in cash.
@@ -158,6 +162,18 @@ def get_data(filters):
 			ifnull(fi.no_fee, 0) as no_fee,
 			fi.no_fee_reason,
 			ifnull(fi.is_starting_fee, 0) as is_starting_fee,
+			ifnull(fi.yearly_fees_student, 0) as yearly_fees_student,
+			-- A yearly fee paid in parts: every part after the first clears
+			-- the balance left by the earlier ones.
+			exists (
+				select 1 from `tabFee Invoice` pfi
+				where pfi.student = fi.student
+					and pfi.docstatus = 1
+					and ifnull(pfi.yearly_fees_student, 0) = 1
+					and pfi.name != fi.name
+					and pfi.creation < fi.creation
+					and pfi.invoice_date > date_sub(fi.invoice_date, interval 1 year)
+			) as yearly_balance,
 			(
 				select group_concat(fd.month order by fd.idx asc separator ', ')
 				from `tabFees Invoice Details` fd
@@ -209,12 +225,18 @@ def get_data(filters):
 
 	data = []
 	for invoice in invoices:
+		is_yearly = bool(invoice.yearly_fees_student)
 		has_starting = bool(invoice.is_starting_fee or invoice.has_starting_row)
-		has_monthly = bool(invoice.has_monthly_row or (not invoice.is_starting_fee and not invoice.payment_types))
+		has_monthly = bool(
+			invoice.has_monthly_row
+			or (not is_yearly and not invoice.is_starting_fee and not invoice.payment_types)
+		)
 
 		if fee_type == STARTING_PAYMENT and not has_starting:
 			continue
 		if fee_type == "Monthly" and not has_monthly:
+			continue
+		if fee_type == YEARLY_FEE and not is_yearly:
 			continue
 
 		amounts = get_mode_amounts(invoice)
@@ -224,7 +246,12 @@ def get_data(filters):
 		if payment_method and flt(amounts.get(payment_method)) <= 0:
 			continue
 		
-		if invoice.payment_types:
+		balance_months = invoice.balance_months or ""
+		if is_yearly:
+			payment_type_label = YEARLY_FEE
+			# Tagged as a balance payment the same way a part-paid month is.
+			balance_months = YEARLY_FEE if invoice.yearly_balance else ""
+		elif invoice.payment_types:
 			payment_type_label = invoice.payment_types
 		else:
 			payment_type_label = "Starting Payment" if invoice.is_starting_fee else "Monthly"
@@ -235,7 +262,7 @@ def get_data(filters):
 				student_name=invoice.student_name,
 				fee_reason=get_fee_reason(invoice, has_starting, has_monthly),
 				has_starting_payment=int(has_starting),
-				balance_months=invoice.balance_months or "",
+				balance_months=balance_months,
 				# A No Fee invoice waives its months; it is tagged on the name
 				# the way a balance is.
 				no_fee=int(invoice.no_fee),

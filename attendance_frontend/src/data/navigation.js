@@ -14,7 +14,10 @@ export const NAV_GROUPS = [
     label: 'Attendance',
     title: 'Attendance Manager',
     icon: 'fa-check-circle',
-    children: [{ name: 'AttendanceManager', label: 'Attendance', icon: 'fa-check-circle' }],
+    children: [
+      { name: 'AttendanceManager', label: 'Attendance', icon: 'fa-check-circle' },
+      { name: 'Homework', label: 'Homework', icon: 'fa-book' },
+    ],
   },
   {
     key: 'performance',
@@ -52,6 +55,7 @@ export const NAV_GROUPS = [
       { name: 'AttendanceCalls', label: 'Attendance Calls', icon: 'fa-phone-square' },
       { name: 'NotAttendedCalls', label: 'Call Not Attended', icon: 'fa-phone-square' },
       { name: 'ComplaintCalls', label: 'Complaint Calls', icon: 'fa-bullhorn' },
+      { name: 'FeeCalls', label: 'Pending Fee Calls', icon: 'fa-inr' },
     ],
   },
 ]

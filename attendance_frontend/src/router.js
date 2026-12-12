@@ -12,6 +12,8 @@ import PendingCalls from '@/pages/PendingCalls.vue'
 import AttendanceCalls from '@/pages/AttendanceCalls.vue'
 import NotAttendedCalls from '@/pages/NotAttendedCalls.vue'
 import ComplaintCalls from '@/pages/ComplaintCalls.vue'
+import FeeCalls from '@/pages/FeeCalls.vue'
+import Homework from '@/pages/Homework.vue'
 import Login from '@/pages/Login.vue'
 import { sessionUser } from '@/data/session'
 import { userResource } from '@/data/user'
@@ -33,6 +35,12 @@ const routes = [
         name: 'AttendanceManager',
         component: AttendanceManager,
         meta: { title: 'Attendance Manager' },
+      },
+      {
+        path: 'homework',
+        name: 'Homework',
+        component: Homework,
+        meta: { title: 'Homework' },
       },
       {
         path: 'dashboard',
@@ -87,6 +95,12 @@ const routes = [
         name: 'ComplaintCalls',
         component: ComplaintCalls,
         meta: { title: 'Complaint Calls' },
+      },
+      {
+        path: 'fee-calls',
+        name: 'FeeCalls',
+        component: FeeCalls,
+        meta: { title: 'Pending Fee Calls' },
       },
       {
         path: 'reports',

@@ -353,8 +353,13 @@ def _get_parent_contact(student, from_date, to_date):
 	def _in_range(row):
 		return row["on"] and from_date <= getdate(row["on"]) <= to_date
 
-	calls_in_range = sorted(filter(_in_range, calls), key=lambda r: str(r["on"]), reverse=True)
-	meetings_in_range = sorted(filter(_in_range, meetings), key=lambda r: str(r["on"]), reverse=True)
+	def _newest_first(rows):
+		return sorted(rows, key=lambda r: str(r["on"] or ""), reverse=True)
+
+	calls = _newest_first(calls)
+	meetings = _newest_first(meetings)
+	calls_in_range = list(filter(_in_range, calls))
+	meetings_in_range = list(filter(_in_range, meetings))
 
 	staff_tally = {}
 	for m in meetings:
@@ -364,6 +369,10 @@ def _get_parent_contact(student, from_date, to_date):
 	return {
 		"calls": calls_in_range,
 		"meetings": meetings_in_range,
+		# Full history, newest first, for the "Calls to parents" / "Parent
+		# meetings" detail popup on the profile header.
+		"all_calls": calls,
+		"all_meetings": meetings,
 		"totals": {
 			"calls": len(calls_in_range),
 			"answered": sum(1 for c in calls_in_range if c["status"] == "Attended"),

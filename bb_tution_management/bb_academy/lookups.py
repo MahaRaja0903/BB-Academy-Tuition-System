@@ -10,6 +10,8 @@ import frappe
 LOOKUPS = {
     "Standard": {"fields": ["name"], "order_by": "name asc"},
     "Batch": {"fields": ["name"], "order_by": "name asc"},
+    # The Homework screen.
+    "Subject": {"fields": ["name"], "order_by": "name asc"},
     "Late Entry Reason": {"fields": ["name"], "order_by": "name asc"},
     "Early Exit Reason": {"fields": ["name"], "order_by": "name asc"},
     "Academic Year": {"fields": ["name"], "order_by": "name desc"},

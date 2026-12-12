@@ -465,6 +465,7 @@ class StudentAdmissionForm(Document):
 					{
 						"item": row.item,
 						"size": row.size,
+						"count": row.count,
 						"status": row.status,
 						"given_date": row.given_date,
 						"remarks": row.remarks,

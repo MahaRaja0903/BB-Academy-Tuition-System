@@ -7,6 +7,7 @@
  "field_order": [
   "item",
   "size",
+  "count",
   "status",
   "given_date",
   "remarks"
@@ -29,6 +30,14 @@
    "label": "Size"
   },
   {
+   "columns": 1,
+   "fieldname": "count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Count",
+   "non_negative": 1
+  },
+  {
    "columns": 2,
    "fieldname": "status",
    "fieldtype": "Select",
@@ -44,7 +53,7 @@
    "label": "Given Date"
   },
   {
-   "columns": 2,
+   "columns": 1,
    "fieldname": "remarks",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -54,7 +63,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-10 10:00:00.000000",
+ "modified": "2026-12-12 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB Academy",
  "name": "Student Kit Item",

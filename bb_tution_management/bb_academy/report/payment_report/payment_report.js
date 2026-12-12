@@ -47,7 +47,7 @@ frappe.query_reports["Payment Report"] = {
 			"fieldname": "fee_type",
 			"label": __("Payment Type"),
 			"fieldtype": "Select",
-			"options": "\nStarting Payment\nMonthly"
+			"options": "\nStarting Payment\nMonthly\nYearly Fee"
 		}
 	],
 
@@ -257,11 +257,12 @@ function show_card_students(report, key) {
 						<td>${esc(row.student_name || "")}</td>
 						<td>${esc(row.standard || "")}</td>
 						<td><a href="/app/fee-invoice/${encodeURIComponent(row.fee_invoice)}" target="_blank">${esc(row.fee_invoice)}</a></td>
+						<td>${esc(row.payment_type || "")}</td>
 						<td class="text-right">${format_currency(row[fieldname])}</td>
 					</tr>`
 				)
 				.join("")
-		: `<tr><td colspan="5" class="text-center text-muted">${__("No students")}</td></tr>`;
+		: `<tr><td colspan="6" class="text-center text-muted">${__("No students")}</td></tr>`;
 
 	const total = rows.reduce((sum, row) => sum + flt(row[fieldname]), 0);
 
@@ -280,13 +281,14 @@ function show_card_students(report, key) {
 						<th>${__("Student Name")}</th>
 						<th>${__("Standard")}</th>
 						<th>${__("Fee Invoice")}</th>
+						<th>${__("Month")}</th>
 						<th class="text-right">${esc(label)}</th>
 					</tr>
 				</thead>
 				<tbody>${body}</tbody>
 				<tfoot>
 					<tr style="font-weight: 600;">
-						<td colspan="4" class="text-right">${__("Total")}</td>
+						<td colspan="5" class="text-right">${__("Total")}</td>
 						<td class="text-right">${format_currency(total)}</td>
 					</tr>
 				</tfoot>
