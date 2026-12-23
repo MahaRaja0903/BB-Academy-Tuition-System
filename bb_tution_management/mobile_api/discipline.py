@@ -90,7 +90,7 @@ def get_discipline(student):
 				"label": r.month_label,
 				"mistakes": r.mistake_count,
 				"breakdown": {"test": r.test_count, "study": r.study_count, "behaviour": r.behaviour_count},
-				"style": _level(r.mistake_count),
+				"style": _level(max(r.test_count or 0, r.study_count or 0, r.behaviour_count or 0)),
 				"message": LEVEL_TEXT.get(r.action_level) if r.status == "Open" else None,
 				"closed": r.status == "Closed",
 				"follow_up": follow_up,

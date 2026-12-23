@@ -178,6 +178,7 @@ const SOURCES = [
   { value: 'Attendance', label: 'Attendance Calls', icon: 'fa-phone-square', route: 'AttendanceCalls' },
   { value: 'Pending Calls', label: 'Pending Calls', icon: 'fa-phone', route: 'PendingCalls' },
   { value: 'Mistakes', label: 'Mistakes', icon: 'fa-exclamation-triangle', route: 'StudentMistakes' },
+  { value: 'Fees', label: 'Fee Calls', icon: 'fa-inr', route: 'FeeCalls' },
 ]
 
 const standards = ref([])

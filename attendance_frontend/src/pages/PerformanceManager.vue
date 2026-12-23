@@ -25,6 +25,14 @@
             <option value="Girls">Girls</option>
           </select>
         </div>
+        <!-- 11th / 12th only: one batch, split by Group (Biology / Computer Science ...) -->
+        <div v-if="groups.length" class="perf-field">
+          <label for="perf-group"><i class="fa fa-object-group"></i> Group</label>
+          <select id="perf-group" class="form-control" v-model="group">
+            <option value="">All Groups</option>
+            <option v-for="g in groups" :key="g" :value="g">{{ g }}</option>
+          </select>
+        </div>
         <div class="perf-field perf-field-category">
           <label for="perf-category"><i class="fa" :class="config.icon"></i> Category</label>
           <select id="perf-category" class="form-control" v-model="category">
@@ -63,13 +71,39 @@
           :disabled="!standard || !batch || isFutureDate || !!holiday"
           :title="noSession
             ? `${noSessionLabel} is set for this date — click to undo it`
-            : `Management planned no ${category} for this batch on this date`"
+            : `Management planned no ${category} for ${scopeLabel} on this date`"
           @click="noSession ? undoNoSession() : openNoSessionModal()"
         >
           <i class="fa" :class="noSession ? 'fa-check-square-o' : 'fa-ban'"></i>
           <span>{{ noSessionLabel }}</span>
         </button>
       </div>
+    </div>
+
+    <!-- Boys / Girls and the Groups of 11th / 12th can follow different
+         schedules. Say which of the listed students follow a setup or
+         "No ..." of their own today, so a shorter list is never a mystery. -->
+    <div v-if="config.multiSession && !gender && genderSessions.length && standard && batch && !holiday" class="perf-gender-note">
+      <i class="fa fa-venus-mars"></i>
+      <span>
+        <template v-for="(g, i) in genderSessions" :key="g.gender">
+          <template v-if="i">; </template>
+          <strong>{{ g.gender }}</strong>
+          {{ g.no_session ? `— ${noSessionLabel}${g.no_session_reason ? ` (${g.no_session_reason})` : ''}, not listed` : '— own setup today' }}
+        </template>.
+        Pick the Gender to see or change it.
+      </span>
+    </div>
+    <div v-else-if="!config.multiSession && scopeSessions.length && standard && batch && !holiday" class="perf-gender-note">
+      <i class="fa fa-object-group"></i>
+      <span>
+        <template v-for="(g, i) in scopeSessions" :key="g.name">
+          <template v-if="i">; </template>
+          <strong>{{ g.label }}</strong>
+          {{ g.no_session ? `— ${noSessionLabel}${g.no_session_reason ? ` (${g.no_session_reason})` : ''}, not listed` : `— own ${category} setup today` }}
+        </template>.
+        Pick that {{ groups.length ? 'Group / Gender' : 'Gender' }} to see or change it.
+      </span>
     </div>
 
     <!-- Test picker: a batch can sit several Tests a day, one per Subject +
@@ -105,7 +139,12 @@
       <button type="button" class="perf-setup-head" @click="setupOpen = !setupOpen">
         <span class="perf-setup-title">
           <i class="fa fa-sliders"></i>
-          <template v-if="config.multiSession">{{ testName ? 'Test Setup' : 'New Test — Subject, Lesson & Portion' }}</template>
+          <template v-if="config.multiSession">
+            {{ testName ? 'Test Setup' : 'New Test — Subject, Lesson & Portion' }}
+            <template v-if="testName && session?.gender">({{ session.gender }} only)</template>
+            <template v-else-if="!testName && gender">({{ gender }} only)</template>
+          </template>
+          <template v-else-if="scopeGroup || gender">{{ category }} Setup for {{ scopeWho }} only</template>
           <template v-else>{{ category }} Setup for the whole batch</template>
         </span>
         <span class="perf-setup-summary">{{ setupSummary }}</span>
@@ -113,6 +152,12 @@
       </button>
 
       <div v-if="setupOpen" class="perf-setup-body">
+        <p v-if="inheritedFrom" class="perf-setup-hint perf-setup-inherited">
+          <i class="fa fa-info-circle"></i>
+          {{ scopeWho }} has no {{ category }} setup of its own yet, so it follows
+          <strong>{{ inheritedFrom }}</strong>. Saving here makes a separate setup for
+          {{ scopeWho }} only — the other students keep theirs.
+        </p>
         <div v-if="config.usesQuestions || config.usesMarks" class="perf-setup-grid perf-setup-totals">
           <div v-if="config.usesQuestions" class="perf-field">
             <label for="perf-questions">Total Number of Questions</label>
@@ -160,7 +205,7 @@
           class="perf-setup-syllabus"
           :blocks="setup.syllabus"
           :standard="standard"
-          :subjects="subjects"
+          :subjects="setupSubjects"
           :portion-options="portionOptions"
           :reload-subjects="loadSubjects"
           :reload-portions="loadPortions"
@@ -320,14 +365,17 @@
         <h4>{{ noSessionLabel }}</h4>
         <p>
           <span class="perf-holiday-key">Batch</span>
-          <span>{{ standard }} — {{ batch }} on {{ date }}</span>
+          <span>{{ standard }} — {{ sessionScopeLabel }} on {{ date }}</span>
         </p>
         <p v-if="session?.no_session_reason">
           <span class="perf-holiday-key">Reason</span><span>{{ session.no_session_reason }}</span>
         </p>
         <p class="perf-holiday-note">
-          Management planned no {{ category }} for this batch on this date, so no student is
-          graded for it. Attendance and the other categories are unaffected.
+          Management planned no {{ category }} for
+          {{ session?.group || session?.gender ? `the ${sessionWho} students of this batch` : 'this batch' }} on this date,
+          so no student is graded for it.<template v-if="!gender && !scopeGroup && !session?.gender && !session?.group">
+            To mark it for {{ groups.length && !config.multiSession ? 'one Group or Boys / Girls' : 'Boys or Girls' }} only, pick the
+            {{ groups.length && !config.multiSession ? 'Group or Gender' : 'Gender' }} first.</template> Attendance and the other categories are unaffected.
         </p>
         <button
           type="button"
@@ -637,7 +685,15 @@
         <h3>{{ noSessionLabel }}</h3>
         <p class="perf-modal-sub">
           Records that management planned no {{ category }} for
-          <strong>{{ standard }} — {{ batch }}</strong> on <strong>{{ date }}</strong>.
+          <strong>{{ standard }} — {{ scopeLabel }}</strong> on <strong>{{ date }}</strong>.
+          <template v-if="scopeGroup">
+            Only the <strong>{{ scopeWho }}</strong> students are covered — the other groups keep
+            their {{ category }}.</template>
+          <template v-else-if="groups.length && !config.multiSession">
+            This covers every Group{{ gender ? '' : ' and both Boys and Girls' }}. If only one group had no
+            {{ category }}, cancel and pick that Group first.</template>
+          <template v-else-if="!gender"> This covers Boys and Girls — pick the Gender first to mark
+          only one of them.</template>
           The day is left ungraded for this category; attendance and the other categories
           carry on as usual.
         </p>
@@ -1076,6 +1132,9 @@ const portionOptions = ref([])
 const standard = ref('')
 const batch = ref('')
 const gender = ref('')
+// 11th / 12th: the standard's Groups, and the one picked ('' = every group).
+const groups = ref([])
+const group = ref('')
 const category = ref('Study')
 const date = ref(serverToday.value)
 
@@ -1084,6 +1143,11 @@ const summary = ref({})
 // The batch setup row for the loaded date/category. It also carries the
 // "No Study / No Test" flag, so the screen reads both off one object.
 const session = ref(null)
+// Genders with a setup / "No ..." row of their own today (shown with "All").
+const genderSessions = ref([])
+// Study / Class / H.W / Behaviour: the setups other than the one on screen that
+// some listed students follow — a Group's or a gender's own, or its "No ...".
+const scopeSessions = ref([])
 // Test only: the day's Tests, and which one is being graded ('' = adding a new one).
 const tests = ref([])
 const testName = ref('')
@@ -1206,6 +1270,9 @@ const saveSessionResource = createResource({
 const reasonsResource = createResource({
   url: 'bb_tution_management.bb_academy.performance.get_behaviour_reasons',
 })
+const groupsResource = createResource({
+  url: 'bb_tution_management.bb_academy.performance.get_groups',
+})
 const subjectsResource = createResource({
   url: 'bb_tution_management.bb_academy.performance.get_subjects',
 })
@@ -1242,6 +1309,30 @@ const config = computed(() => CATEGORY_CONFIG[category.value] || CATEGORY_CONFIG
 // "No Study" / "No Test" / "No H.W" — the button is named after whichever
 // category is on screen.
 const noSessionLabel = computed(() => `No ${category.value}`)
+// 11th / 12th: Study / Class / H.W can be set up — or marked "No ..." — for one
+// Group. A Test is already narrowed by its subject, so it stays batch-wide.
+const scopeGroup = computed(() => (config.value.multiSession ? '' : group.value))
+// "Business Maths Boys", "Business Maths", "Boys": the part of the batch picked.
+function whoLabel(g, grp) {
+  return [grp, g].filter(Boolean).join(' ')
+}
+const scopeWho = computed(() => whoLabel(gender.value, scopeGroup.value))
+// "III", "III Boys", "III — Business Maths Boys": who the setup and "No ..." apply to.
+const scopeLabel = computed(() =>
+  scopeWho.value ? `${batch.value} — ${scopeWho.value}` : batch.value,
+)
+const sessionWho = computed(() => whoLabel(session.value?.gender, session.value?.group))
+const sessionScopeLabel = computed(() =>
+  sessionWho.value ? `${batch.value} — ${sessionWho.value}` : batch.value,
+)
+// The setup on screen belongs to a broader part of the batch than the one
+// picked (Business Maths picked, the whole batch's Study shown) — say so.
+const inheritedFrom = computed(() => {
+  if (config.value.multiSession || !session.value || !scopeWho.value) return ''
+  const s = session.value
+  if ((s.group || '') === scopeGroup.value && (s.gender || '') === gender.value) return ''
+  return sessionWho.value ? `the ${sessionWho.value} setup` : 'the whole batch setup'
+})
 const noSession = computed(() => !!session.value?.no_session)
 const columnCount = computed(() => (config.value.usesMarks ? 5 : 4))
 
@@ -1619,6 +1710,17 @@ async function loadPortions() {
   portionOptions.value = (await portionsResource.submit()) || []
 }
 
+async function loadGroups() {
+  const picked = standard.value
+  group.value = ''
+  if (!picked) {
+    groups.value = []
+    return
+  }
+  const res = (await groupsResource.submit({ standard: picked })) || []
+  if (standard.value === picked) groups.value = res
+}
+
 async function loadBehaviourReasons() {
   behaviourReasons.value = (await reasonsResource.submit()) || []
 }
@@ -1634,6 +1736,16 @@ function subjectsFor(student) {
   return subjects.value.filter((s) => !restricted.has(s) || own.has(s))
 }
 
+// Session setup: with a Group picked, offer that group's subjects only, so a
+// Biology Test is set for the Biology students. Subjects already on the
+// session stay listed, or their block would lose its subject.
+const setupSubjects = computed(() => {
+  if (!group.value) return subjects.value
+  const list = subjectsFor({ group: group.value })
+  const onSession = (setup.syllabus || []).map((b) => b.subject).filter(Boolean)
+  return [...new Set([...list, ...onSession])]
+})
+
 // Switching category / batch / date quickly fires several loads; only the
 // latest may land, or an older category's rows get read with this category's
 // grades (Study's "Excellent" counted as H.W Pending, yet hidden as graded).
@@ -1644,6 +1756,8 @@ async function loadStudents() {
   if (!standard.value || !batch.value || !category.value || !date.value) {
     students.value = []
     session.value = null
+    genderSessions.value = []
+    scopeSessions.value = []
     tests.value = []
     holiday.value = null
     specialClass.value = null
@@ -1661,6 +1775,7 @@ async function loadStudents() {
       category: category.value,
       performance_date: date.value,
       gender: gender.value || undefined,
+      group: group.value || undefined,
       session_name: sessionParam(),
     })
     if (seq !== loadSeq) return
@@ -1678,6 +1793,8 @@ async function loadStudents() {
     autoPickTest = false
     holiday.value = res.holiday || null
     session.value = res.session || null
+    genderSessions.value = res.gender_sessions || []
+    scopeSessions.value = res.scope_sessions || []
     specialClass.value = res.special_class || null
     students.value = res.students || []
     // Counted from the same rows the list shows, so the cards never disagree with it.
@@ -1716,6 +1833,7 @@ async function removeTest() {
       category: category.value,
       performance_date: date.value,
       session_name: testName.value,
+      gender: gender.value || undefined,
     })
     testName.value = ''
     setupNotice.value = 'Test removed.'
@@ -1769,10 +1887,12 @@ async function setNoSession(flag, reason) {
       performance_date: date.value,
       no_session: flag ? 1 : 0,
       reason: reason || undefined,
+      gender: gender.value || undefined,
+      group: scopeGroup.value || undefined,
     })
     session.value = res?.session || null
     noSessionModal.open = false
-    testName.value = 
+    testName.value = ''
     // The roster and the setup card both read differently either side of this,
     // so the day is reloaded rather than patched.
     await loadStudents()
@@ -1860,6 +1980,8 @@ async function saveSetup() {
       pass_marks: setup.pass_marks || 0,
       apply_to_all: applyToAll.value ? 1 : 0,
       session_name: sessionParam(),
+      gender: gender.value || undefined,
+      group: scopeGroup.value || undefined,
     })
     if (config.value.multiSession) {
       const added = !testName.value
@@ -1871,11 +1993,13 @@ async function saveSetup() {
       await loadStudents()
       return
     }
+    const who = scopeWho.value ? `${scopeWho.value} ` : ''
     setupNotice.value = applyToAll.value
-      ? `Setup saved and applied to ${res?.updated_students || 0} student(s).`
-      : 'Setup saved. Every student graded from now on picks it up.'
+      ? `Setup saved and applied to ${res?.updated_students || 0} ${who}student(s).`
+      : `Setup saved. Every ${who}student graded from now on picks it up.`
     setupOpen.value = false
-    if (applyToAll.value) await loadStudents()
+    // The saved row may be a new one of the Group's / gender's own.
+    await loadStudents()
   } catch (e) {
     setupError.value = errorText(e, 'Failed to save setup')
   } finally {
@@ -1905,9 +2029,22 @@ function onResultClick(student, result) {
   })
 }
 
+// A save answers after its request; by then the teacher may have moved on to
+// another category, date, gender or batch, and the rows on screen hold the
+// same students for that other scope. Stamping the answer onto them made a
+// Behaviour "Good" show on the H.W list (Pending 12 on the card, yet nobody
+// listed). So a save whose screen is gone leaves the rows alone and reloads,
+// which also picks up the save if the teacher came straight back to its scope.
+function screenMovedOn(seq) {
+  if (seq === loadSeq) return false
+  loadStudents()
+  return true
+}
+
 async function applyResult(student, payload, resource = saveResource) {
   saveError.value = ''
   savingStudent.value = student.student_id
+  const seq = loadSeq
   try {
     const res = await resource.submit({
       student: student.student_id,
@@ -1922,6 +2059,7 @@ async function applyResult(student, payload, resource = saveResource) {
         : undefined,
       syllabus: payload.syllabus ? syllabusPayload(payload.syllabus) : undefined,
     })
+    if (screenMovedOn(seq)) return res
     if (res) {
       // The grade may have landed on another Test's count.
       if (config.value.multiSession) {
@@ -2111,6 +2249,7 @@ async function addInsteadTest() {
       performance_date: date.value,
       syllabus: syllabusPayload(blocks),
       total_marks: total,
+      gender: gender.value || undefined,
     })
     const added = res?.session
     // The page's own Test list must show it too when the page is that category.
@@ -2226,6 +2365,7 @@ async function confirmSkip() {
 async function clearResult(student) {
   saveError.value = ''
   savingStudent.value = student.student_id
+  const seq = loadSeq
   try {
     const res = await clearResource.submit({
       student: student.student_id,
@@ -2235,6 +2375,7 @@ async function clearResult(student) {
       batch: batch.value,
       session_name: sessionParam(),
     })
+    if (screenMovedOn(seq)) return
     if (config.value.multiSession && student.result && res?.cleared) {
       const t = tests.value.find((x) => x.name === testName.value)
       if (t && t.graded) t.graded--
@@ -2306,6 +2447,7 @@ async function confirmReasons() {
   reasonModal.saving = true
   reasonModal.error = ''
   const reasons = Array.from(reasonModal.selected)
+  const seq = loadSeq
   try {
     if (reasonModal.bulk) {
       await saveBulkResource.submit({
@@ -2318,6 +2460,11 @@ async function confirmReasons() {
         behaviour_reasons: JSON.stringify(reasons),
         session_name: sessionParam(),
       })
+      if (screenMovedOn(seq)) {
+        reasonModal.open = false
+        reasonModal.student = null
+        return
+      }
       students.value.forEach((s) => {
         if (selected.has(s.student_id)) {
           const graded = excusedGrade(s, reasonModal.result, reasons)
@@ -2356,6 +2503,7 @@ async function bulkMark(result) {
   }
 
   bulkSaving.value = true
+  const seq = loadSeq
   try {
     const res = await saveBulkResource.submit({
       students: JSON.stringify(Array.from(selected)),
@@ -2366,6 +2514,7 @@ async function bulkMark(result) {
       result,
       session_name: sessionParam(),
     })
+    if (screenMovedOn(seq)) return
     const saved = new Set(res?.saved || [])
     students.value.forEach((s) => {
       if (saved.has(s.student_id)) s.result = result
@@ -2436,12 +2585,13 @@ onMounted(async () => {
   loadPortions()
 })
 
-watch([standard, batch, gender, category, date], () => {
+watch([standard, batch, gender, group, category, date], () => {
   testName.value = ''
   autoPickTest = true
   loadStudents()
 })
 watch(standard, loadSubjects)
+watch(standard, loadGroups)
 
 // Pass Marks follows the total at 50% until someone types their own value —
 // after that their number is left alone.
@@ -2601,6 +2751,19 @@ watch([resultFilter, showCompleted, search], () => {
 .perf-manager .perf-date-input:focus { outline: none; box-shadow: var(--highlight-shadow); }
 
 /* ---- Test picker: one chip per Test the batch sat today ---- */
+.perf-manager .perf-gender-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--blue-50, #eff6ff);
+  color: var(--blue-800, #1e40af);
+  font-size: 13px;
+}
+.perf-manager .perf-gender-note .fa { margin-top: 2px; }
+
 .perf-manager .perf-test-picker {
   display: flex;
   flex-wrap: wrap;

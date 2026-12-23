@@ -346,8 +346,6 @@ def validate_new_password(password, mobile=None):
 		frappe.throw(_("Password must be at least {0} characters.").format(MIN_PASSWORD_LENGTH))
 	if len(set(password)) < 3:
 		frappe.throw(_("Password is too easy to guess. Use a mix of letters and numbers."))
-	if mobile and normalize_mobile(password) == normalize_mobile(mobile):
-		frappe.throw(_("Password cannot be your mobile number."))
 	if password in ("123456", "1234567", "12345678", "password", "abcdef", "abc123", "111111"):
 		frappe.throw(_("Password is too easy to guess. Use a mix of letters and numbers."))
 

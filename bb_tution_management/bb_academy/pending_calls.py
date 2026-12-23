@@ -96,7 +96,7 @@ def _guard(ptype="read"):
 # Which screen a call was logged from. Call status: an answered call, a ring
 # nobody picked up (covers nothing, the student stays listed), or a Close
 # (covers the same rows a call would, with nobody spoken to).
-CALL_FOR = ("Attendance", "Pending Calls", "Mistakes")
+CALL_FOR = ("Attendance", "Pending Calls", "Mistakes", "Fees")
 ATTENDED, NOT_ATTENDED, CLOSED = "Attended", "Not Attended", "Closed"
 
 
@@ -287,6 +287,7 @@ def get_pending_calls(standard=None, batch=None, gender=None):
 		SELECT student, called_on, called_by, spoken_to, categories, call_status
 		FROM `tabParent Call Log`
 		WHERE student IN %(students)s AND IFNULL(call_status, 'Attended') != %(not_attended)s
+			AND IFNULL(call_for, '') != 'Fees'
 		ORDER BY called_on DESC
 		""",
 		{"students": tuple(pending), "not_attended": NOT_ATTENDED},

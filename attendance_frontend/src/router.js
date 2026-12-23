@@ -14,6 +14,7 @@ import NotAttendedCalls from '@/pages/NotAttendedCalls.vue'
 import ComplaintCalls from '@/pages/ComplaintCalls.vue'
 import FeeCalls from '@/pages/FeeCalls.vue'
 import Homework from '@/pages/Homework.vue'
+import KitIssue from '@/pages/KitIssue.vue'
 import Login from '@/pages/Login.vue'
 import { sessionUser } from '@/data/session'
 import { userResource } from '@/data/user'
@@ -41,6 +42,12 @@ const routes = [
         name: 'Homework',
         component: Homework,
         meta: { title: 'Homework' },
+      },
+      {
+        path: 'kit-issue',
+        name: 'KitIssue',
+        component: KitIssue,
+        meta: { title: 'Kit Issue' },
       },
       {
         path: 'dashboard',

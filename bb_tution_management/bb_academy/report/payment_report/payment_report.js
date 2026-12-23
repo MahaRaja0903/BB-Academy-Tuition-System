@@ -238,12 +238,18 @@ const PAYMENT_REPORT_CARD_STUDENTS = {
 	balance: { fieldname: "balance_amount", label: __("Balance Amount") },
 	discount: { fieldname: "discount_amount", label: __("Discount Amount") },
 	coupon: { fieldname: "coupon_amount", label: __("Coupon Amount") },
-	no_fee: { fieldname: "no_fee_amount", label: __("Waived Amount"), filter: row => row.no_fee },
+	no_fee: {
+		fieldname: "no_fee_amount",
+		label: __("Waived Amount"),
+		filter: row => row.no_fee,
+		reason: "no_fee_reason",
+	},
 };
 
 function show_card_students(report, key) {
 	const card = PAYMENT_REPORT_CARDS[key];
-	const { fieldname, label, filter } = PAYMENT_REPORT_CARD_STUDENTS[key];
+	const { fieldname, label, filter, reason } = PAYMENT_REPORT_CARD_STUDENTS[key];
+	const cols = reason ? 7 : 6;
 	const rows = (report.data || []).filter(
 		row => !row.is_summary && (filter ? filter(row) : flt(row[fieldname]) > 0)
 	);
@@ -258,11 +264,12 @@ function show_card_students(report, key) {
 						<td>${esc(row.standard || "")}</td>
 						<td><a href="/app/fee-invoice/${encodeURIComponent(row.fee_invoice)}" target="_blank">${esc(row.fee_invoice)}</a></td>
 						<td>${esc(row.payment_type || "")}</td>
+						${reason ? `<td style="color: ${card.color};">${esc(row[reason] || "")}</td>` : ""}
 						<td class="text-right">${format_currency(row[fieldname])}</td>
 					</tr>`
 				)
 				.join("")
-		: `<tr><td colspan="6" class="text-center text-muted">${__("No students")}</td></tr>`;
+		: `<tr><td colspan="${cols}" class="text-center text-muted">${__("No students")}</td></tr>`;
 
 	const total = rows.reduce((sum, row) => sum + flt(row[fieldname]), 0);
 
@@ -282,13 +289,14 @@ function show_card_students(report, key) {
 						<th>${__("Standard")}</th>
 						<th>${__("Fee Invoice")}</th>
 						<th>${__("Month")}</th>
+						${reason ? `<th>${__("Reason")}</th>` : ""}
 						<th class="text-right">${esc(label)}</th>
 					</tr>
 				</thead>
 				<tbody>${body}</tbody>
 				<tfoot>
 					<tr style="font-weight: 600;">
-						<td colspan="5" class="text-right">${__("Total")}</td>
+						<td colspan="${cols - 1}" class="text-right">${__("Total")}</td>
 						<td class="text-right">${format_currency(total)}</td>
 					</tr>
 				</tfoot>

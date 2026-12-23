@@ -307,7 +307,7 @@
               <td class="smr-detail-date">
                 {{ formatDate(m.date) }}
                 <span
-                  v-if="sameDayCount(r, m) > 1"
+                  v-if="sameDayCount(r, m) > 1 && isFirstOfDay(r, m)"
                   class="smr-day-count"
                   :title="`${sameDayCount(r, m)} mistakes on this date`"
                 >
@@ -712,8 +712,8 @@ const LEVELS = [
   {
     level: 'Category Review',
     label: '10 Mistakes',
-    sub: 'Category review',
-    band: '10 or more',
+    sub: 'Category review · in one category',
+    band: '10 or more (in one category)',
     cls: 'smr-kpi-review',
   },
 ]
@@ -806,15 +806,13 @@ function countOf(r) {
   return selectedCategory.value ? Number(r[selectedCategory.value.field]) || 0 : r.mistake_count
 }
 
-// Overall: Category Review on the total (10+), but Call / Parent Meeting on the
-// worst single category -- 1 Study + 1 Test + 2 Behaviour is in no band.
+// Overall: every band is judged on the worst single category, never the total
+// -- 5 Study + 6 Test + 4 Behaviour is Parent Meeting, not Category Review.
 function overallLevel(r) {
-  if ((Number(r.mistake_count) || 0) >= 10) return 'Category Review'
   const worst = Math.max(
     ...CATEGORIES.map((c) => Number(r[c.field]) || 0)
   )
-  const level = bandFor(worst)
-  return level === 'Category Review' ? 'Parent Meeting' : level
+  return bandFor(worst)
 }
 
 function levelOf(r) {
@@ -886,7 +884,9 @@ function detailRows(r) {
 // so the detail table can flag days with multiple mistakes (e.g. "3 on this
 // day"). Counted over every category, not just the rows visible under the
 // Study / Test / Behaviour chip — otherwise a day with 1 Test + 2 Behaviour
-// mistakes would show no count when Test is picked.
+// mistakes would show no count when Test is picked. Counted the same way as
+// the record's totals: each Behaviour reason is one mistake, and rows outside
+// Test / Study / Behaviour (e.g. H.W Not Done) are not counted.
 function dayKey(value) {
   return value ? String(value).slice(0, 10) : ''
 }
@@ -894,7 +894,17 @@ function dayKey(value) {
 function sameDayCount(r, m) {
   const key = dayKey(m.date)
   if (!key) return 0
-  return (details[r.name] || []).reduce((n, x) => n + (dayKey(x.date) === key ? 1 : 0), 0)
+  return (details[r.name] || []).reduce(
+    (n, x) => n + (x.bucket && dayKey(x.date) === key ? Math.max(1, x.reasons?.length || 0) : 0),
+    0,
+  )
+}
+
+// The day's count badge goes on the first visible row of that date only;
+// the other rows of the same day keep just the highlight.
+function isFirstOfDay(r, m) {
+  const key = dayKey(m.date)
+  return detailRows(r).find((x) => dayKey(x.date) === key) === m
 }
 
 function hasSyllabus(m) {

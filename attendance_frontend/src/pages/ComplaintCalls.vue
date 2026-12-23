@@ -13,6 +13,7 @@
             <option value="">All</option>
             <option value="Attendance">Attendance Calls</option>
             <option value="Mistakes">Mistakes</option>
+            <option value="Fees">Pending Fee Calls</option>
           </select>
         </div>
         <div class="pcw-field">
@@ -110,8 +111,8 @@
               </span>
               <span v-else class="pcw-meeting-tag is-done"><i class="fa fa-check"></i> Solved</span>
               <router-link class="ccw-source" :to="sourceRoute(c)">
-                <i class="fa" :class="c.complaint_for === 'Mistakes' ? 'fa-exclamation-triangle' : 'fa-phone-square'"></i>
-                {{ c.complaint_for === 'Mistakes' ? 'Mistakes' : 'Attendance Calls' }}
+                <i class="fa" :class="SOURCE[c.complaint_for]?.icon || 'fa-phone-square'"></i>
+                {{ SOURCE[c.complaint_for]?.label || c.complaint_for }}
               </router-link>
             </div>
 
@@ -381,8 +382,15 @@ async function reopen(record) {
   }
 }
 
+// Where each complaint was raised: its label, icon and screen.
+const SOURCE = {
+  Attendance: { label: 'Attendance Calls', icon: 'fa-phone-square', route: 'AttendanceCalls' },
+  Mistakes: { label: 'Mistakes', icon: 'fa-exclamation-triangle', route: 'StudentMistakes' },
+  Fees: { label: 'Pending Fee Calls', icon: 'fa-inr', route: 'FeeCalls' },
+}
+
 function sourceRoute(c) {
-  return { name: c.complaint_for === 'Mistakes' ? 'StudentMistakes' : 'AttendanceCalls' }
+  return { name: SOURCE[c.complaint_for]?.route || 'AttendanceCalls' }
 }
 
 function initials(name) {

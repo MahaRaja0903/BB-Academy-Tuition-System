@@ -12,7 +12,7 @@ from bb_tution_management.bb_academy.performance_config import (
 	combination_key,
 	default_pass_marks,
 	is_multi_session,
-	slug,
+	session_docname,
 )
 
 
@@ -21,12 +21,13 @@ class StudentPerformanceSession(Document):
 		# One setup row per batch, per date, per category — the name encodes that
 		# uniqueness so a second save of the same setup updates instead of
 		# creating a duplicate. A Test is one per Subject + Lesson + Portion
-		# combination, so its combination key is part of the name too.
-		self.name = "SPS-{date}-{standard}-{batch}-{category}".format(
-			date=self.date,
-			standard=slug(self.standard),
-			batch=slug(self.batch),
-			category=slug(self.category),
+		# combination, so its combination key is part of the name too. A row for
+		# one gender only (Boys / Girls) carries the gender as well, and a row for
+		# one Group (11th / 12th) carries the group.
+		if is_multi_session(self.category):
+			self.subject_group = None
+		self.name = session_docname(
+			self.date, self.standard, self.batch, self.category, self.gender, self.subject_group
 		)
 		if is_multi_session(self.category) and not self.no_session:
 			self.test_key = combination_key(doc_syllabus(self))
@@ -43,6 +44,11 @@ class StudentPerformanceSession(Document):
 			frappe.throw(f"Invalid category: {self.category}")
 
 		cfg = category_config(self.category)
+
+		# A Test is already narrowed by its subject; the Group split is for the
+		# once-a-day categories only.
+		if is_multi_session(self.category):
+			self.subject_group = None
 
 		# "Not planned for this day" is the management saying no Study/Test was
 		# scheduled at all. Behaviour is always observed, so it cannot be one.
@@ -96,22 +102,33 @@ class StudentPerformanceSession(Document):
 			)
 
 		self.test_key = combination_key(blocks)
-		filters = {
-			"date": self.date,
-			"standard": self.standard,
-			"batch": self.batch,
-			"category": self.category,
-			"test_key": self.test_key,
-			"no_session": 0,
-		}
+		# A Boys Test and a Girls Test may share a combination; a whole-batch
+		# Test clashes with either, since both genders sit it.
 		# A new Test on a taken combination gets the taken Test's name, so it
 		# must not be excluded by name until it is actually saved.
-		if not self.is_new():
-			filters["name"] = ["!=", self.name]
-		duplicate = frappe.db.get_value("Student Performance Session", filters, "name")
+		duplicate = frappe.db.sql(
+			"""
+			SELECT name FROM `tabStudent Performance Session`
+			WHERE date = %(date)s AND standard = %(standard)s AND batch = %(batch)s
+				AND category = %(category)s AND test_key = %(test_key)s
+				AND IFNULL(no_session, 0) = 0
+				AND (IFNULL(gender, '') = '' OR %(gender)s = '' OR gender = %(gender)s)
+				AND name != %(name)s
+			LIMIT 1
+			""",
+			{
+				"date": self.date,
+				"standard": self.standard,
+				"batch": self.batch,
+				"category": self.category,
+				"test_key": self.test_key,
+				"gender": self.gender or "",
+				"name": "" if self.is_new() else self.name,
+			},
+		)
 		if duplicate:
 			frappe.throw(
 				f"A Test on {syllabus_text(blocks) or subjects[0]} is already added for "
-				f"{self.batch} on {self.date}. Complete that one, or change the Lesson or Portion.",
+				f"{self.batch}{' ' + self.gender if self.gender else ''} on {self.date}. Complete that one, or change the Lesson or Portion.",
 				title="Test Already Added",
 			)

@@ -188,6 +188,13 @@
                 <i class="fa fa-handshake-o"></i>
                 {{ r.meeting_complete ? 'Meeting done' : 'Parent meeting due' }}
               </span>
+              <span
+                v-if="r.long_absent_days"
+                class="pcw-long-absent-tag"
+                :title="`Absent ${r.long_absent_days} days in a row since ${prettyDate(r.long_absent_since, true)}: disable this student`"
+              >
+                <i class="fa fa-user-times"></i> Long Absent · {{ r.long_absent_days }} days — disable
+              </span>
               <router-link
                 v-if="r.open_complaints"
                 class="pcw-complaint-tag"

@@ -16,7 +16,8 @@ since the question this report answers is "was anything entered at all".
 import frappe
 from frappe.utils import getdate, today
 
-from bb_tution_management.bb_academy.performance_config import PRESENT_STATUSES
+from bb_tution_management.bb_academy.attendance import batch_on_date_sql
+from bb_tution_management.bb_academy.performance_config import GENDERS, PRESENT_STATUSES, scope_chain
 
 # Class is left out: it is not graded, only recorded as attended.
 PENDING_CATEGORIES = ["Study", "Test", "H.W", "Behaviour"]
@@ -105,6 +106,11 @@ def _date_wise_columns(categories):
 def _get_pending(filters, categories):
 	"""One entry per present student per working day, with the categories still
 	missing a grade."""
+	# Most attendance rows carry no batch, so the batch is the one the student
+	# sat in that day — worked out exactly as the Performance Manager does.
+	batch_expr = "COALESCE(NULLIF(a.batch, ''), {})".format(
+		batch_on_date_sql("s", "_on").replace("%(_on)s", "a.attendance_date")
+	)
 	conditions = [
 		"a.attendance_date BETWEEN %(from_date)s AND %(to_date)s",
 		"a.status IN %(present)s",
@@ -113,7 +119,7 @@ def _get_pending(filters, categories):
 	if filters.get("standard"):
 		conditions.append("a.standard = %(standard)s")
 	if filters.get("batch"):
-		conditions.append("a.batch = %(batch)s")
+		conditions.append(f"{batch_expr} = %(batch)s")
 	if filters.get("gender"):
 		conditions.append("s.gender = %(gender)s")
 	if filters.get("student"):
@@ -123,12 +129,12 @@ def _get_pending(filters, categories):
 
 	present = frappe.db.sql(
 		f"""
-		SELECT a.attendance_date AS date, a.student, s.student_name,
-			a.standard, a.batch, a.status AS attendance_status
+		SELECT a.attendance_date AS date, a.student, s.student_name, s.gender, s.`group`,
+			a.standard, {batch_expr} AS batch, a.status AS attendance_status
 		FROM `tabStudent Attendance` a
 		INNER JOIN `tabStudent` s ON s.name = a.student
 		WHERE {" AND ".join(conditions)}
-		ORDER BY a.attendance_date ASC, a.standard ASC, a.batch ASC,
+		ORDER BY a.attendance_date ASC, a.standard ASC, batch ASC,
 			TRIM(SUBSTRING_INDEX(s.student_name, '.', -1)) ASC
 		""",
 		params,
@@ -150,18 +156,34 @@ def _get_pending(filters, categories):
 		)
 	}
 
-	not_planned = {
-		(getdate(r.date), r.standard, r.batch, r.category)
-		for r in frappe.get_all(
-			"Student Performance Session",
-			filters={
-				"date": ["between", [filters.from_date, filters.to_date]],
-				"category": ["in", categories],
-				"no_session": 1,
-			},
-			fields=["date", "standard", "batch", "category"],
-		)
-	}
+	# "No Study / No Test" can be set for the whole batch, for Boys / Girls,
+	# and (11th / 12th, not Test) for one Group or one gender of a Group. The
+	# most specific row that exists for the student decides: its own "No ..."
+	# stands even when the batch had the session, and its own setup means it
+	# did have one. {(date, standard, batch, category): {(gender, group): no?}}
+	day_rows = {}
+	for r in frappe.get_all(
+		"Student Performance Session",
+		filters={
+			"date": ["between", [filters.from_date, filters.to_date]],
+			"category": ["in", categories],
+		},
+		fields=["date", "standard", "batch", "gender", "subject_group", "category", "no_session"],
+	):
+		scopes = day_rows.setdefault((getdate(r.date), r.standard, r.batch, r.category), {})
+		scope = (r.gender or None, r.subject_group or None)
+		# Several Tests can share a scope; any "No Test" among them wins.
+		scopes[scope] = scopes.get(scope, False) or bool(r.no_session)
+
+	def is_not_planned(date, row, category):
+		scopes = day_rows.get((date, row.standard, row.batch, category))
+		if not scopes:
+			return False
+		gender = row.gender if row.gender in GENDERS else None
+		for scope in scope_chain(gender, row.get("group")):
+			if scope in scopes:
+				return scopes[scope]
+		return False
 
 	is_holiday = _holiday_checker(filters)
 
@@ -174,7 +196,7 @@ def _get_pending(filters, categories):
 			c
 			for c in categories
 			if (date, row.student, c) not in graded
-			and (date, row.standard, row.batch, c) not in not_planned
+			and not is_not_planned(date, row, c)
 		]
 		row.date = date
 		row.missing = missing

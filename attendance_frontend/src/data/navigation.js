@@ -17,6 +17,7 @@ export const NAV_GROUPS = [
     children: [
       { name: 'AttendanceManager', label: 'Attendance', icon: 'fa-check-circle' },
       { name: 'Homework', label: 'Homework', icon: 'fa-book' },
+      { name: 'KitIssue', label: 'Kit Issue', icon: 'fa-shopping-bag' },
     ],
   },
   {

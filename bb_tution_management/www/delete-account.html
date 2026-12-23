@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#10284c">
+<meta name="description" content="Request deletion of your {{ app_name }} account and the data linked to it.">
+<title>{{ title }}</title>
+<link rel="icon" href="/assets/bb_tution_management/images/logo-192.png">
+<style>
+	:root {
+		--navy-900: #10284c; --navy-800: #1e3c72; --navy-600: #2a5298; --gold: #ffd700;
+		--bg: #f5f7fb; --card: #fff; --ink: #0f1e38; --mute: #5a6478; --line: #e3e8f0; --tint: #eaf0fa;
+		--ok: #1d7a4a; --ok-bg: #e3f5ea; --no: #b3261e; --no-bg: #fdecea;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--bg: #0b1220; --card: #131c2e; --ink: #e8edf6; --mute: #9aa6bd; --line: #24304a; --tint: #1a2740;
+			--ok: #6fd49b; --ok-bg: #13301f; --no: #ff8a80; --no-bg: #3a1714;
+		}
+	}
+	* { box-sizing: border-box; }
+	html { -webkit-text-size-adjust: 100%; }
+	body {
+		margin: 0; background: var(--bg); color: var(--ink);
+		font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
+	}
+	a { color: var(--navy-600); }
+	@media (prefers-color-scheme: dark) { a { color: #8fb4ff; } }
+
+	.hero {
+		background: linear-gradient(160deg, var(--navy-900), var(--navy-800) 60%, var(--navy-600));
+		color: #fff; padding: calc(20px + env(safe-area-inset-top)) 20px 64px;
+	}
+	.hero-in, .main { max-width: 640px; margin: 0 auto; }
+	.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+	.brand img { width: 36px; height: 36px; object-fit: contain; }
+	.hero h1 { font-size: 28px; line-height: 1.2; margin: 24px 0 6px; }
+	.hero p { margin: 0; color: #c9d6ee; font-size: 15px; }
+
+	.main { padding: 0 16px calc(32px + env(safe-area-inset-bottom)); margin-top: -40px; }
+	.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; margin-bottom: 14px; }
+	.card h2 { margin: 0 0 10px; font-size: 18px; }
+	.card p { margin: 0 0 10px; }
+	.card > :last-child { margin-bottom: 0; }
+
+	.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+	.list li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+	.mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; line-height: 1; }
+	.mark.del { background: var(--no-bg); color: var(--no); }
+	.mark.keep { background: var(--tint); color: var(--navy-600); }
+	@media (prefers-color-scheme: dark) { .mark.keep { color: #8fb4ff; } }
+	.muted { color: var(--mute); font-size: 14px; }
+
+	label { display: block; font-weight: 600; font-size: 15px; margin: 14px 0 6px; }
+	label .opt { font-weight: 400; color: var(--mute); }
+	input, textarea {
+		width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+		border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 48px;
+	}
+	textarea { min-height: 96px; resize: vertical; }
+	input:focus, textarea:focus { outline: 2px solid var(--navy-600); outline-offset: 1px; }
+	.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+	button {
+		width: 100%; margin-top: 18px; min-height: 50px; border: 0; border-radius: 14px;
+		background: var(--no); color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+	}
+	@media (prefers-color-scheme: dark) { button { color: #1a0605; } }
+	button:disabled { opacity: .6; cursor: default; }
+	.error { display: none; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--no-bg); color: var(--no); font-size: 15px; }
+	.success { display: none; text-align: center; }
+	.success .big { width: 56px; height: 56px; margin: 4px auto 12px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok); font-size: 28px; font-weight: 700; }
+
+	footer { text-align: center; color: var(--mute); font-size: 13px; padding: 8px 0 0; }
+	@media (min-width: 640px) { .hero h1 { font-size: 34px; } .card { padding: 26px 28px; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+	<div class="hero-in">
+		<div class="brand">
+			<img src="/assets/bb_tution_management/images/logo-mark.png" alt="" onerror="this.remove()">
+			<span>{{ app_name }}</span>
+		</div>
+		<h1>Delete your account</h1>
+		<p>{{ app_name }} app, developed by {{ developer_name }}</p>
+	</div>
+</header>
+
+<main class="main">
+
+	<section class="card">
+		<h2>How to request deletion</h2>
+		<p>Enter your registered phone number and name and submit. Your account will be deleted within 7 days.</p>
+		{% if support_mobile %}
+		<p class="muted">You can also call the academy office on <a href="tel:{{ support_tel }}">{{ support_mobile }}</a>.</p>
+		{% endif %}
+	</section>
+
+	<section class="card">
+		<h2>What is deleted</h2>
+		<ul class="list">
+			<li><span class="mark del" aria-hidden="true">✕</span><span>Your name</span></li>
+			<li><span class="mark del" aria-hidden="true">✕</span><span>Your phone number</span></li>
+			<li><span class="mark del" aria-hidden="true">✕</span><span>Location data (home pin and Reached Home locations)</span></li>
+			<li><span class="mark del" aria-hidden="true">✕</span><span>Attendance records</span></li>
+		</ul>
+	</section>
+
+	<section class="card">
+		<h2>What is kept</h2>
+		<ul class="list">
+			<li><span class="mark keep" aria-hidden="true">i</span><span>Fee payment records are kept for up to 7 years for accounting and legal reasons, then deleted.</span></li>
+		</ul>
+	</section>
+
+	<section class="card" id="request">
+		<form id="del-form" novalidate>
+			<h2>Request account deletion</h2>
+			<label for="full_name">Full name</label>
+			<input id="full_name" name="full_name" autocomplete="name" maxlength="140" required>
+
+			<label for="phone">Registered phone number</label>
+			<input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="98765 43210" required>
+
+			<label for="reason">Reason <span class="opt">(optional)</span></label>
+			<textarea id="reason" name="reason" maxlength="1000"></textarea>
+
+			<div class="hp" aria-hidden="true">
+				<label for="website">Leave this empty</label>
+				<input id="website" name="website" tabindex="-1" autocomplete="off">
+			</div>
+
+			<div class="error" id="err" role="alert"></div>
+			<button type="submit" id="submit">Submit deletion request</button>
+		</form>
+
+		<div class="success" id="done" role="status">
+			<div class="big" aria-hidden="true">✓</div>
+			<h2>Request received</h2>
+			<p>We have received your request. Your account will be deleted within 7 days.</p>
+		</div>
+	</section>
+
+	<footer>
+		© {{ frappe.utils.nowdate()[:4] }} {{ developer_name }} · <a href="/parent-app-privacy">Privacy policy</a>
+	</footer>
+</main>
+
+<script>
+(function () {
+	var form = document.getElementById("del-form");
+	var err = document.getElementById("err");
+	var btn = document.getElementById("submit");
+
+	function showError(msg) { err.textContent = msg; err.style.display = "block"; }
+
+	function serverMessage(data) {
+		try {
+			var msgs = JSON.parse(data._server_messages || "[]");
+			if (msgs.length) return JSON.parse(msgs[0]).message.replace(/<[^>]+>/g, "");
+		} catch (e) {}
+		return null;
+	}
+
+	form.addEventListener("submit", function (e) {
+		e.preventDefault();
+		err.style.display = "none";
+
+		var name = form.full_name.value.trim();
+		var digits = form.phone.value.replace(/\D/g, "");
+		if (name.length < 2) return showError("Please enter your full name.");
+		if (digits.length < 10 || digits.length > 12) return showError("Please enter a valid 10-digit mobile number.");
+
+		btn.disabled = true;
+		btn.textContent = "Submitting…";
+
+		var body = new URLSearchParams({
+			full_name: name,
+			phone: form.phone.value.trim(),
+			reason: form.reason.value.trim(),
+			website: form.website.value
+		});
+
+		fetch("/api/method/bb_tution_management.mobile_api.account_deletion.submit_request", {
+			method: "POST",
+			headers: { "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+			body: body
+		})
+			.then(function (r) {
+				return r.json().catch(function () { return {}; }).then(function (data) {
+					if (r.ok) {
+						form.style.display = "none";
+						document.getElementById("done").style.display = "block";
+						return;
+					}
+					if (r.status === 429) throw new Error("Too many requests. Please try again in an hour.");
+					throw new Error(serverMessage(data) || "Something went wrong. Please try again.");
+				});
+			})
+			.catch(function (e2) {
+				showError(e2.message || "Could not reach the server. Check your connection and try again.");
+				btn.disabled = false;
+				btn.textContent = "Submit deletion request";
+			});
+	});
+})();
+</script>
+</body>
+</html>

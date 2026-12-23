@@ -1,7 +1,8 @@
 """Parent complaints taken on follow-up calls, and the call back that solves them.
 
-A complaint is raised from the Student Mistakes or Attendance Calls card. While
-it is Open, that card cannot be closed; it is followed up on the Complaint
+A complaint is raised from the Student Mistakes, Attendance Calls or Pending Fee
+Calls card. While it is Open, a Mistakes or Attendance card cannot be closed (a
+fee card leaves the list only when the fees are paid); it is followed up on the Complaint
 Calls screen, where staff call the parents again, record how it was solved,
 and the complaint becomes Resolved.
 """
@@ -11,7 +12,7 @@ from frappe.utils import add_months, get_first_day, getdate, now_datetime, today
 
 DOCTYPE = "Parent Complaint"
 OPEN, RESOLVED = "Open", "Resolved"
-SOURCES = ("Attendance", "Mistakes")
+SOURCES = ("Attendance", "Mistakes", "Fees")
 COMPLAINED_BY = ("Father", "Mother", "Guardian", "Other")
 
 

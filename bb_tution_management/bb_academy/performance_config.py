@@ -223,3 +223,61 @@ def derive_test_result(marks_obtained, total_marks, pass_marks):
 		# only if the student scored something.
 		return "Pass Mark" if marks > 0 else "Fail"
 	return "Fail"
+
+
+# A session row is the whole batch's unless it names a gender: then it is that
+# gender's alone, and wins over the whole-batch row for those students.
+GENDERS = ("Boys", "Girls")
+
+
+def session_docname(performance_date, standard, batch, category, gender=None, group=None):
+	"""The name of the once-a-day / "No Test" session row for this scope."""
+	from frappe.utils import getdate
+
+	name = "SPS-{date}-{standard}-{batch}-{category}".format(
+		date=getdate(performance_date),
+		standard=slug(standard),
+		batch=slug(batch),
+		category=slug(category),
+	)
+	if gender:
+		name += f"-{slug(gender)}"
+	if group:
+		name += f"-G-{slug(group)}"
+	return name
+
+
+# 11th / 12th split a batch by Group (Business Maths, Computer Application ...),
+# and each group can follow its own day: Business Maths may have no Study on a
+# day Computer Application does. So a once-a-day row (Study / Class / H.W /
+# Behaviour) can be the whole batch's, one gender's, one group's, or one
+# gender of one group. For a student the most specific row wins:
+#   their gender + group  ->  their group  ->  their gender  ->  the whole batch
+def scope_chain(gender=None, group=None):
+	"""The (gender, group) scopes a student's setup is looked up in, most
+	specific first."""
+	gender, group = gender or None, group or None
+	chain = []
+	if group:
+		if gender:
+			chain.append((gender, group))
+		chain.append((None, group))
+	if gender:
+		chain.append((gender, None))
+	chain.append((None, None))
+	return chain
+
+
+def pick_scope(rows_by_scope, gender=None, group=None):
+	"""The row of `rows_by_scope` ({(gender, group): row}) that applies to a
+	student of this gender and group, or None."""
+	for scope in scope_chain(gender, group):
+		if scope in rows_by_scope:
+			return rows_by_scope[scope]
+	return None
+
+
+def scope_label(batch, gender=None, group=None):
+	""""III", "III Boys", "III Business Maths" or "III Business Maths Boys" —
+	worded the same way the Performance screen names the part of the batch."""
+	return " ".join(str(part) for part in (batch, group, gender) if part)

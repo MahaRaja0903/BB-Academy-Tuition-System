@@ -61,7 +61,7 @@ const props = defineProps({
   open: Boolean,
   // Needs at least { student, student_name }
   record: Object,
-  // 'Attendance' | 'Mistakes'
+  // 'Attendance' | 'Mistakes' | 'Fees'
   complaintFor: { type: String, required: true },
   // The Student Mistake Record the complaint belongs to, when raised there.
   referenceDoctype: String,

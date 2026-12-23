@@ -40,19 +40,19 @@ class StudentMistakeRecord(Document):
 			THRESHOLD_MEETING,
 		)
 
-		count = cint(self.mistake_count)
-		# The call and the parent meeting are judged per category, not on the
-		# total: 3 Test mistakes need a call, 1 Test + 1 Study + 1 Behaviour do
-		# not; 5 Test mistakes call the parents in, 2 Test + 2 Study + 1 do not.
+		# Every level is judged per category, not on the total: 3 Test mistakes
+		# need a call, 1 Test + 1 Study + 1 Behaviour do not; 5 Test mistakes
+		# call the parents in, 2 Test + 2 Study + 1 do not; 10 Test mistakes
+		# need the category review, 5 Study + 6 Test + 4 Behaviour do not.
 		worst_category = max(
 			cint(self.test_count), cint(self.study_count), cint(self.behaviour_count)
 		)
 
 		self.call_required = 1 if worst_category >= THRESHOLD_CALL else 0
 		self.meeting_required = 1 if worst_category >= THRESHOLD_MEETING else 0
-		self.category_review_required = 1 if count >= THRESHOLD_CATEGORY else 0
+		self.category_review_required = 1 if worst_category >= THRESHOLD_CATEGORY else 0
 
-		if count >= THRESHOLD_CATEGORY:
+		if self.category_review_required:
 			self.action_level = LEVEL_CATEGORY
 		elif self.meeting_required:
 			self.action_level = LEVEL_MEETING

@@ -9,6 +9,8 @@
   "date",
   "standard",
   "batch",
+  "gender",
+  "subject_group",
   "column_break_head",
   "category",
   "test_key",
@@ -51,6 +53,25 @@
    "label": "Batch",
    "options": "Batch",
    "reqd": 1
+  },
+  {
+   "description": "Empty = the whole batch. Boys / Girls = a setup or \"No Study / No Class / No Test\" for that gender only, which overrides the whole-batch one.",
+   "fieldname": "gender",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Gender",
+   "options": "\nBoys\nGirls"
+  },
+  {
+   "depends_on": "eval:!doc.test_key",
+   "description": "11th / 12th only. Empty = every group. A Group (Business Maths, Biology ...) = a setup or \"No Study / No Class\" for that group's students only, which overrides the batch and gender ones.",
+   "fieldname": "subject_group",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Group",
+   "options": "Group"
   },
   {
    "fieldname": "column_break_head",
@@ -160,7 +181,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-15 13:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "BB Academy",
  "name": "Student Performance Session",

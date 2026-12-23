@@ -619,6 +619,18 @@
   background: var(--bg-red, #fee2e2);
   color: var(--red-700, #b91c1c);
 }
+/* Absent on 5+ marked days running: a student to disable. */
+.pcw-long-absent-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 999px;
+  background: var(--gray-800, #1f2937);
+  color: #fff;
+}
 .pcw-meeting-tag {
   display: inline-flex;
   align-items: center;

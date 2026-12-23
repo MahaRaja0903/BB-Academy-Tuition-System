@@ -41,6 +41,7 @@ from bb_tution_management.bb_academy.pending_calls import (
 	priority_level,
 )
 from bb_tution_management.bb_academy.pending_calls import priority_label as _priority_label
+from bb_tution_management.bb_academy.performance_config import is_multi_session, scope_chain
 from bb_tution_management.bb_academy.syllabus import (
 	lesson_titles,
 	syllabus_lessons,
@@ -58,6 +59,11 @@ STATUSES = ["Absent", "Late"]
 # cannot be closed.
 MEETING_THRESHOLD = 5
 MEETING_DOCTYPE = "Attendance Parent Meeting"
+
+# Absent on this many marked days in a row (Late / Present breaks the run, the
+# month boundary does not): the card is tagged Long Absent, a student to
+# disable.
+LONG_ABSENT_DAYS = 5
 MEETING_FIELDS = [
 	"name",
 	"student",
@@ -137,6 +143,32 @@ def _month_rows(first_day, student=None, standard=None, batch=None, gender=None)
 		values,
 		as_dict=True,
 	)
+
+
+def long_absent_streaks(students):
+	"""{student: (days, since)} for students whose latest marked days are all
+	Absent, at least LONG_ABSENT_DAYS of them in a row."""
+	if not students:
+		return {}
+	rows = frappe.db.sql(
+		"""
+		SELECT a.student, COUNT(DISTINCT a.attendance_date) AS days,
+			MIN(a.attendance_date) AS since
+		FROM `tabStudent Attendance` a
+		WHERE a.student IN %(students)s
+			AND a.docstatus < 2
+			AND a.status = 'Absent'
+			AND a.attendance_date > IFNULL((
+				SELECT MAX(b.attendance_date) FROM `tabStudent Attendance` b
+				WHERE b.student = a.student AND b.docstatus < 2 AND b.status != 'Absent'
+			), '1900-01-01')
+		GROUP BY a.student
+		HAVING days >= %(days)s
+		""",
+		{"students": tuple(students), "days": LONG_ABSENT_DAYS},
+		as_dict=True,
+	)
+	return {r.student: (cint(r.days), r.since) for r in rows}
 
 
 def _this_month():
@@ -232,6 +264,7 @@ def get_pending_calls(standard=None, batch=None, gender=None):
 		last_calls.setdefault(call.student, call)
 
 	not_attended = not_attended_counts(list(pending), "Attendance", first_day)
+	long_absent = long_absent_streaks(list(pending))
 
 	records = []
 	for student_id, (rows, level, called_level) in pending.items():
@@ -276,6 +309,9 @@ def get_pending_calls(standard=None, batch=None, gender=None):
 				"meeting": meeting,
 				"meeting_complete": meeting_complete(meeting),
 				"open_complaints": complaints.get(student_id, 0),
+				# Absent N marked days running: flag the student to disable.
+				"long_absent_days": long_absent.get(student_id, (0, None))[0],
+				"long_absent_since": long_absent.get(student_id, (0, None))[1],
 			}
 		)
 
@@ -330,6 +366,40 @@ def _batch_on(student):
 	return batch_on
 
 
+def _own_gender_wins(sessions, gender=None, group=None):
+	"""Keep only the rows that apply to this student that day.
+
+	A once-a-day category (Class / Study / H.W) keeps one row: the most
+	specific of their gender + group, their group, their gender, the batch.
+	For Test, the gender's own "No Test" means no Test was sat that day,
+	whatever the rest of the batch wrote."""
+	chain = scope_chain(gender, group)
+	rank = {scope: i for i, scope in enumerate(chain)}
+	best = {}
+	for s in sessions:
+		if is_multi_session(s.category):
+			continue
+		key = (getdate(s.date), s.standard, s.batch, s.category)
+		r = rank.get((s.gender or None, s.subject_group or None), len(chain))
+		if key not in best or r < best[key]:
+			best[key] = r
+
+	own_no_test = {
+		(getdate(s.date), s.standard, s.batch, s.category)
+		for s in sessions
+		if is_multi_session(s.category) and s.gender and s.no_session
+	}
+	kept = []
+	for s in sessions:
+		key = (getdate(s.date), s.standard, s.batch, s.category)
+		if is_multi_session(s.category):
+			if s.gender or key not in own_no_test:
+				kept.append(s)
+		elif rank.get((s.gender or None, s.subject_group or None), len(chain)) == best[key]:
+			kept.append(s)
+	return kept
+
+
 def _attach_missed_sessions(rows):
 	"""Give every day the Class / Study / Test / H.W its batch had that day --
 	what the student missed by being absent, or walked in late on."""
@@ -347,21 +417,30 @@ def _attach_missed_sessions(rows):
 	if not batches:
 		return
 
+	# The whole batch's sessions plus the student's own gender's and group's:
+	# Boys and Girls, or the Groups of 11th / 12th, do not always share a day.
+	student = frappe.db.get_value("Student", rows[0].student, ["gender", "group"], as_dict=True) or {}
+	gender, group = student.get("gender") or "", student.get("group") or ""
 	sessions = frappe.db.sql(
 		"""
-		SELECT name, date, standard, batch, category, subject, total_marks, pass_marks,
-			no_session, no_session_reason
+		SELECT name, date, standard, batch, gender, subject_group, category, subject,
+			total_marks, pass_marks, no_session, no_session_reason
 		FROM `tabStudent Performance Session`
 		WHERE date IN %(dates)s AND batch IN %(batches)s AND category IN %(categories)s
+			AND IFNULL(gender, '') IN ('', %(gender)s)
+			AND IFNULL(subject_group, '') IN ('', %(group)s)
 		ORDER BY creation ASC
 		""",
 		{
 			"dates": tuple(dates),
 			"batches": tuple(batches),
 			"categories": tuple(SESSION_CATEGORIES),
+			"gender": gender,
+			"group": group,
 		},
 		as_dict=True,
 	)
+	sessions = _own_gender_wins(sessions, gender or None, group or None)
 	if not sessions:
 		return
 

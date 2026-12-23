@@ -37,6 +37,7 @@ from bb_tution_management.bb_academy.syllabus import (
 )
 from bb_tution_management.bb_tution_management.doctype.group.group import (
 	allowed_subjects,
+	get_groups_for_standard,
 	group_subject_rules,
 )
 from bb_tution_management.bb_tution_management.doctype.lesson.lesson import (
@@ -60,8 +61,11 @@ from bb_tution_management.bb_academy.performance_config import (
 	category_config,
 	default_pass_marks,
 	derive_test_result,
+	GENDERS,
 	is_multi_session,
-	slug,
+	pick_scope,
+	scope_label,
+	session_docname,
 )
 
 # The setup fields that live directly on the session row. The syllabus
@@ -111,35 +115,93 @@ def _parse_list(value):
 	return [v for v in value if v]
 
 
-def _session_name(performance_date, standard, batch, category):
-	return "SPS-{date}-{standard}-{batch}-{category}".format(
-		date=getdate(performance_date),
-		standard=slug(standard),
-		batch=slug(batch),
-		category=slug(category),
+def _gender(value):
+	"""'Boys' / 'Girls', or None for the whole batch."""
+	value = (value or "").strip()
+	if not value:
+		return None
+	if value not in GENDERS:
+		frappe.throw(f"Invalid gender: {value}. Must be one of {', '.join(GENDERS)}.")
+	return value
+
+
+def _session_name(performance_date, standard, batch, category, gender=None, group=None):
+	return session_docname(performance_date, standard, batch, category, _gender(gender), group or None)
+
+
+def _scope_label(batch, gender=None, group=None):
+	""""III", "III Boys", "III Business Maths" — how a session's scope reads in a message."""
+	return scope_label(batch, gender, group)
+
+
+def _group(standard, value):
+	"""The Group a setup is scoped to — 11th / 12th only, None everywhere else."""
+	value = (value or "").strip()
+	if not value or not _is_group_standard(standard):
+		return None
+	return value
+
+
+def _student_scope(standard, gender, group):
+	"""(gender, group) of one student, as the setup rows are keyed."""
+	return (gender if gender in GENDERS else None, _group(standard, group))
+
+
+def _day_scopes(performance_date, standard, batch, category):
+	"""{(gender, group): name} of the day's once-a-day setup rows for a batch."""
+	rows = frappe.get_all(
+		"Student Performance Session",
+		filters={
+			"date": getdate(performance_date),
+			"standard": standard,
+			"batch": batch,
+			"category": category,
+		},
+		fields=["name", "gender", "subject_group"],
 	)
+	return {(r.gender or None, r.subject_group or None): r.name for r in rows}
 
 
 def _load_session(name):
 	session = frappe.db.get_value(
 		"Student Performance Session",
 		name,
-		["name", "date", "standard", "batch", "category", *SESSION_FIELDS],
+		["name", "date", "standard", "batch", "gender", "subject_group", "category", *SESSION_FIELDS],
 		as_dict=True,
 	)
 	if not session:
 		return None
+	session["gender"] = session.gender or None
+	session["group"] = session.pop("subject_group", None) or None
 	session["syllabus"] = syllabus_of("Student Performance Session", [name]).get(name, [])
 	return session
 
 
-def _get_session(performance_date, standard, batch, category, session_name=None):
+def _no_session_row(performance_date, standard, batch, category, gender=None):
+	"""The "No Test" row that applies to this gender: its own first, then the
+	whole batch's. None when a Test may be held."""
+	gender = _gender(gender)
+	scopes = [gender, None] if gender else [None]
+	for scope in scopes:
+		name = _session_name(performance_date, standard, batch, category, scope)
+		if cint(frappe.db.get_value("Student Performance Session", name, "no_session")):
+			return _load_session(name)
+	return None
+
+
+def _get_session(
+	performance_date, standard, batch, category, session_name=None, gender=None, group=None
+):
 	"""The setup row the day's grades hang off.
 
-	Study / Class / H.W / Behaviour have one per batch per day. A Test has one
-	per combination, so the caller names which (`session_name`); without one,
-	only the day's "No Test" row can come back.
+	Study / Class / H.W / Behaviour have one per batch per day, plus optionally
+	one per gender and, in 11th / 12th, one per Group: Boys and Girls, or the
+	Business Maths and Computer Application groups, of one batch do not always
+	follow the same schedule. The most specific row wins (see scope_chain).
+	A Test has one per combination, so the caller names which (`session_name`);
+	without one, only the day's "No Test" row can come back.
 	"""
+	gender = _gender(gender)
 	if is_multi_session(category):
 		if session_name:
 			session = _load_session(session_name)
@@ -154,17 +216,44 @@ def _get_session(performance_date, standard, batch, category, session_name=None)
 					"That Test is not set for this batch on this date. Reload and pick it again.",
 					title="Test Not Found",
 				)
+			if gender and session.gender and session.gender != gender:
+				frappe.throw(
+					f"That Test is for {session.gender} only, not {gender}.",
+					title="Test Not Found",
+				)
+			# "No Test" for this gender beats a whole-batch Test the other
+			# gender is sitting.
+			if gender and not session.gender:
+				own = _no_session_row(performance_date, standard, batch, category, gender)
+				if own and own.gender:
+					return own
 			return session
 
-		name = _session_name(performance_date, standard, batch, category)
-		if cint(frappe.db.get_value("Student Performance Session", name, "no_session")):
-			return _load_session(name)
-		return None
+		return _no_session_row(performance_date, standard, batch, category, gender)
 
-	name = _session_name(performance_date, standard, batch, category)
-	if not frappe.db.exists("Student Performance Session", name):
-		return None
-	return _load_session(name)
+	day = _day_scopes(performance_date, standard, batch, category)
+	name = pick_scope(day, gender, _group(standard, group))
+	return _load_session(name) if name else None
+
+
+def _own_session_genders(performance_date, standard, batch, category, no_session_only=False):
+	"""The genders with a row of their own for this day (not the whole batch's)."""
+	return [
+		g
+		for g in GENDERS
+		if (
+			cint(frappe.db.get_value(
+				"Student Performance Session",
+				_session_name(performance_date, standard, batch, category, g),
+				"no_session",
+			))
+			if no_session_only
+			else frappe.db.exists(
+				"Student Performance Session",
+				_session_name(performance_date, standard, batch, category, g),
+			)
+		)
+	]
 
 
 def _require_test(session, category):
@@ -184,20 +273,31 @@ def _row_filters(student, performance_date, category, session):
 	return {"student": student, "date": getdate(performance_date), "category": category}
 
 
-def _list_tests(performance_date, standard, batch, category="Test"):
+def _list_tests(performance_date, standard, batch, category="Test", gender=None):
 	"""Every Test set for this batch on this date, oldest first, with how many
-	students each has graded so far."""
-	names = frappe.get_all(
-		"Student Performance Session",
-		filters={
+	students each has graded so far.
+
+	With a gender: the whole-batch Tests plus that gender's own, and none at
+	all on a day "No Test" is set for it. Without: every Test of the day."""
+	gender = _gender(gender)
+	if gender and _no_session_row(performance_date, standard, batch, category, gender):
+		return []
+
+	names = frappe.db.sql_list(
+		f"""
+		SELECT name FROM `tabStudent Performance Session`
+		WHERE date = %(date)s AND standard = %(standard)s AND batch = %(batch)s
+			AND category = %(category)s AND IFNULL(no_session, 0) = 0
+			{"AND IFNULL(gender, '') IN ('', %(gender)s)" if gender else ""}
+		ORDER BY creation ASC
+		""",
+		{
 			"date": getdate(performance_date),
 			"standard": standard,
 			"batch": batch,
 			"category": category,
-			"no_session": 0,
+			"gender": gender,
 		},
-		order_by="creation asc",
-		pluck="name",
 	)
 	if not names:
 		return []
@@ -221,11 +321,14 @@ def _list_tests(performance_date, standard, batch, category="Test"):
 		row = frappe.db.get_value(
 			"Student Performance Session",
 			name,
-			["name", "subject", "test_key", "total_marks", "pass_marks"],
+			["name", "subject", "gender", "test_key", "total_marks", "pass_marks"],
 			as_dict=True,
 		)
+		row["gender"] = row.gender or None
 		row["syllabus"] = syllabus.get(name, [])
 		row["label"] = syllabus_text(row["syllabus"], titles) or row.subject or name
+		if row.gender:
+			row["label"] += f" ({row.gender})"
 		row["graded"] = cint(graded.get(name))
 		tests.append(row)
 	return tests
@@ -238,28 +341,92 @@ def _session_payload(doc):
 		"date": doc.date,
 		"standard": doc.standard,
 		"batch": doc.batch,
+		"gender": doc.get("gender") or None,
+		"group": doc.get("subject_group") or None,
 		"category": doc.category,
 		**{field: doc.get(field) for field in SESSION_FIELDS},
 		"syllabus": doc_syllabus(doc),
 	}
 
 
-def _delete_no_session_row(performance_date, standard, batch, category):
+def _delete_no_session_row(performance_date, standard, batch, category, gender=None):
 	"""Adding a Test is the teacher saying a test was held after all."""
-	name = _session_name(performance_date, standard, batch, category)
+	name = _session_name(performance_date, standard, batch, category, gender)
 	if cint(frappe.db.get_value("Student Performance Session", name, "no_session")):
 		frappe.delete_doc("Student Performance Session", name, ignore_permissions=True)
+
+
+def _new_session_doc(performance_date, standard, batch, category, gender=None, group=None):
+	doc = frappe.new_doc("Student Performance Session")
+	doc.date = getdate(performance_date)
+	doc.standard = standard
+	doc.batch = batch
+	doc.gender = _gender(gender)
+	doc.subject_group = group or None
+	doc.category = category
+	return doc
+
+
+def _lift_no_test_for(performance_date, standard, batch, category, gender):
+	"""A Test is being held for `gender`: drop its own "No Test", and narrow a
+	whole-batch "No Test" down to the other gender, which still has none."""
+	_delete_no_session_row(performance_date, standard, batch, category, gender)
+	batch_name = _session_name(performance_date, standard, batch, category)
+	batch_row = frappe.db.get_value(
+		"Student Performance Session", batch_name, ["no_session", "no_session_reason"], as_dict=True
+	)
+	if not batch_row or not cint(batch_row.no_session):
+		return
+	for other in GENDERS:
+		if other == gender:
+			continue
+		if not frappe.db.exists(
+			"Student Performance Session",
+			_session_name(performance_date, standard, batch, category, other),
+		):
+			doc = _new_session_doc(performance_date, standard, batch, category, other)
+			doc.no_session = 1
+			doc.no_session_reason = batch_row.no_session_reason
+			doc.insert(ignore_permissions=True)
+	frappe.delete_doc("Student Performance Session", batch_name, ignore_permissions=True)
+
+
+def _graded_count(performance_date, standard, batch, category, genders):
+	"""Rows already graded for this day among students of `genders`."""
+	if not genders:
+		return 0
+	return frappe.db.sql(
+		"""
+		SELECT COUNT(t.name)
+		FROM `tabStudent Performance Tracker` t
+		INNER JOIN `tabStudent` s ON s.name = t.student
+		WHERE t.date = %(date)s AND t.category = %(category)s
+			AND t.standard = %(standard)s AND t.batch = %(batch)s
+			AND IFNULL(s.gender, '') IN %(genders)s
+		""",
+		{
+			"date": getdate(performance_date),
+			"category": category,
+			"standard": standard,
+			"batch": batch,
+			# A student with no gender set follows the whole batch.
+			"genders": tuple(genders) + (("",) if set(genders) == set(GENDERS) else ()),
+		},
+	)[0][0]
 
 
 def _guard_session_planned(session, category, performance_date):
 	"""Refuse to grade a day management planned nothing for.
 
-	"No Test" is a statement about the whole batch, so a single grade slipping in
-	afterwards would contradict the card the screen is showing everyone else.
+	"No Test" is a statement about the whole batch (or one gender of it), so a
+	single grade slipping in afterwards would contradict the card the screen is
+	showing everyone else.
 	"""
 	if session and cint(session.get("no_session")):
 		frappe.throw(
-			f"No {category} was planned for this batch on {getdate(performance_date)}. "
+			f"No {category} was planned for "
+			f"{_scope_label(session.get('batch'), session.get('gender'), session.get('group'))} "
+			f"on {getdate(performance_date)}. "
 			f"Undo \"No {category}\" first if one was held after all.",
 			title=f"No {category} Planned",
 		)
@@ -339,6 +506,20 @@ def get_performance_meta(standard=None):
 	}
 
 
+def _is_group_standard(standard):
+	"""Only 11th / 12th split a batch by Group (Biology / Computer Science ...)."""
+	return (standard or "").strip().startswith(("11", "12"))
+
+
+@frappe.whitelist()
+def get_groups(standard=None):
+	"""The Groups of an 11th / 12th standard, for the PWA's Group filter.
+	Every other standard gets none, so the filter stays hidden there."""
+	if not _is_group_standard(standard):
+		return []
+	return get_groups_for_standard(standard)
+
+
 @frappe.whitelist()
 def get_behaviour_reasons():
 	"""The Behaviour Reason master list, minus anything switched off."""
@@ -394,12 +575,15 @@ def get_portions(include=None):
 
 
 @frappe.whitelist()
-def get_performance_students(standard, batch, category, performance_date, gender=None, session_name=None):
+def get_performance_students(
+	standard, batch, category, performance_date, gender=None, session_name=None, group=None
+):
 	if not frappe.has_permission("Student Performance Tracker", "read"):
 		frappe.throw("No permission to read performance records")
 
 	_validate_category(category)
 	date_obj = getdate(performance_date)
+	gender = _gender(gender)
 
 	# A Special Class Day cancels the holiday for this scope, so the day then
 	# loads and grades exactly like an ordinary one.
@@ -421,18 +605,101 @@ def get_performance_students(standard, batch, category, performance_date, gender
 		"batch": batch,
 		"date": date_obj,
 		"gender": gender,
+		"group": group,
 		"present": tuple(PRESENT_STATUSES),
 	}
-	gender_filter = " AND s.gender = %(gender)s" if gender else ""
+	# 11th / 12th: the teacher picks one Group (Biology, Computer Science ...)
+	# to grade that group's students against their own subject.
+	group = _group(standard, group)
+	params["group"] = group
+	picked_group_filter = " AND s.`group` = %(group)s" if group else ""
 
 	multi = is_multi_session(category)
-	tests = _list_tests(date_obj, standard, batch, category) if multi else []
+	tests = _list_tests(date_obj, standard, batch, category, gender) if multi else []
 	if multi and session_name and session_name not in {t.name for t in tests}:
 		# The Test was removed or edited away by someone else — fall back to
 		# "pick a Test" instead of erroring the whole screen.
 		session_name = None
-	session = _get_session(date_obj, standard, batch, category, session_name)
+	session = _get_session(date_obj, standard, batch, category, session_name, gender, group)
 	cfg = category_config(category)
+
+	# Boys and Girls of a batch can run on different schedules, so either may
+	# carry its own setup / "No Test" row for the day. With "All", the genders'
+	# own rows are reported (`gender_sessions`, read by older app builds) and,
+	# for Test, a gender with nothing planned is left off the list.
+	gender_sessions = []
+	excluded_genders = []
+	if not gender:
+		for g in _own_session_genders(date_obj, standard, batch, category):
+			own = _load_session(_session_name(date_obj, standard, batch, category, g))
+			gender_sessions.append(
+				{
+					"gender": g,
+					"no_session": cint(own.no_session),
+					"no_session_reason": own.no_session_reason,
+				}
+			)
+			if cint(own.no_session):
+				excluded_genders.append(g)
+		# A Test set for one gender only lists that gender's students.
+		if multi and session and session.get("gender"):
+			params["gender"] = session.gender
+	gender_filter = " AND s.gender = %(gender)s" if params["gender"] else ""
+	if multi and excluded_genders and not params["gender"]:
+		params["excluded_genders"] = tuple(excluded_genders)
+		gender_filter += " AND IFNULL(s.gender, '') NOT IN %(excluded_genders)s"
+
+	# Study / Class / H.W / Behaviour: every student follows the most specific
+	# row of the day — their gender + group, their group, their gender, then
+	# the whole batch. Resolve it once per (gender, group) pair on the roster:
+	# a pair whose row says "No Study" is left off the list, and the rows
+	# narrower than what the screen picked are named so the teacher can see why.
+	pair_sessions = {}
+	scope_sessions = []
+	if not multi:
+		loaded = {
+			scope: _load_session(name)
+			for scope, name in _day_scopes(date_obj, standard, batch, category).items()
+		}
+		pairs = frappe.db.sql(
+			"""
+			SELECT DISTINCT IFNULL(gender, ''), IFNULL(`group`, '')
+			FROM `tabStudent` WHERE standard = %(standard)s AND status = 'Active'
+			""",
+			{"standard": standard},
+		)
+		excluded_pairs = []
+		for raw_gender, raw_group in pairs:
+			scope = _student_scope(standard, raw_gender, raw_group)
+			if gender and scope[0] != gender:
+				continue
+			if group and scope[1] != group:
+				continue
+			row = pick_scope(loaded, *scope)
+			pair_sessions[(raw_gender, raw_group)] = row
+			if row and cint(row.no_session):
+				excluded_pairs.append((raw_gender, raw_group))
+			if row and (not session or row.name != session.name):
+				if row.name not in {x["name"] for x in scope_sessions}:
+					scope_sessions.append(
+						{
+							"name": row.name,
+							"gender": row.gender,
+							"group": row.group,
+							"label": " ".join(filter(None, [row.group, row.gender])) or "Whole batch",
+							"no_session": cint(row.no_session),
+							"no_session_reason": row.no_session_reason,
+						}
+					)
+		if excluded_pairs:
+			conditions = []
+			for i, (raw_gender, raw_group) in enumerate(excluded_pairs):
+				params[f"xg{i}"] = raw_gender
+				params[f"xp{i}"] = raw_group
+				conditions.append(
+					f"(IFNULL(s.gender, '') = %(xg{i})s AND IFNULL(s.`group`, '') = %(xp{i})s)"
+				)
+			gender_filter += f" AND NOT ({' OR '.join(conditions)})"
 
 	# 11th / 12th: a Biology Test lists only the Biology group, not Computer
 	# Science. Students of a group taking none of the set subjects drop out.
@@ -449,6 +716,7 @@ def get_performance_students(standard, batch, category, performance_date, gender
 		AND {batch_on_date_sql("s", "date")} = %(batch)s
 		AND s.admission_date <= %(date)s
 		{gender_filter}
+		{picked_group_filter}
 		{group_filter}
 	"""
 
@@ -503,6 +771,8 @@ def get_performance_students(standard, batch, category, performance_date, gender
 			"results": CATEGORY_RESULTS[category],
 			"lesson_titles": lesson_titles(syllabus_lessons(session["syllabus"] if session else [])),
 			"group_subjects": group_rules,
+			"gender_sessions": gender_sessions,
+			"scope_sessions": scope_sessions,
 			"total_students": total_students,
 			"attendance_marked": attendance_marked,
 		}
@@ -537,6 +807,7 @@ def get_performance_students(standard, batch, category, performance_date, gender
 	titles = lesson_titles(
 		[name for blocks in row_syllabus_map.values() for name in syllabus_lessons(blocks)]
 		+ syllabus_lessons(session_syllabus)
+		+ [n for gs in pair_sessions.values() if gs for n in syllabus_lessons(gs["syllabus"])]
 	)
 
 	reason_map = {}
@@ -601,6 +872,9 @@ def get_performance_students(standard, batch, category, performance_date, gender
 	result_students = []
 	for s in students:
 		record = record_map.get(s.name)
+		# The setup this student inherits: the most specific row for their
+		# gender and group (a Test row is the one Test being graded).
+		own_session = pair_sessions.get((s.gender or "", s.group or "")) or session
 		counts = monthly_map.get(s.name) or _blank_monthly_counts(category)
 
 		if record and record.result in summary:
@@ -619,7 +893,7 @@ def get_performance_students(standard, batch, category, performance_date, gender
 		# saved before the group split keeps its subjects if none would be left.
 		row_syllabus = row_syllabus_map.get(record.name) if record else None
 		if not row_syllabus:
-			row_syllabus = session_syllabus
+			row_syllabus = own_session["syllabus"] if own_session else []
 		row_syllabus = blocks_for_group(row_syllabus, s.group, group_rules) or row_syllabus
 
 		result_students.append(
@@ -639,9 +913,13 @@ def get_performance_students(standard, batch, category, performance_date, gender
 				"syllabus": row_syllabus,
 				"total_questions": cint(record.total_questions)
 				if record
-				else cint(session.total_questions if session else 0),
-				"total_marks": flt(record.total_marks) if record else flt(session.total_marks if session else 0),
-				"pass_marks": flt(record.pass_marks) if record else flt(session.pass_marks if session else 0),
+				else cint(own_session.total_questions if own_session else 0),
+				"total_marks": flt(record.total_marks)
+				if record
+				else flt(own_session.total_marks if own_session else 0),
+				"pass_marks": flt(record.pass_marks)
+				if record
+				else flt(own_session.pass_marks if own_session else 0),
 				"behaviour_reasons": reason_map.get(record.name, []) if record else [],
 				"permitted_reasons": permitted_map.get(s.name, []),
 				"remarks": (record.remarks if record else "") or "",
@@ -664,6 +942,8 @@ def get_performance_students(standard, batch, category, performance_date, gender
 		"results": CATEGORY_RESULTS[category],
 		"lesson_titles": titles,
 		"group_subjects": group_rules,
+		"gender_sessions": gender_sessions,
+		"scope_sessions": scope_sessions,
 		"total_students": total_students,
 		"attendance_marked": attendance_marked,
 	}
@@ -689,8 +969,16 @@ def save_performance_session(
 	pass_marks=None,
 	apply_to_all=0,
 	session_name=None,
+	gender=None,
+	group=None,
 ):
 	"""Store the setup that every student of this batch inherits for the day.
+
+	`gender` (Boys / Girls) stores it for that gender only, overriding the
+	whole-batch setup for them — the two do not always share a schedule.
+	`group` (11th / 12th, Study / Class / H.W / Behaviour) does the same for
+	one Group: Business Maths can study one subject while Computer
+	Application studies another.
 
 	`syllabus` is one block per subject the class covered, each with its own
 	lessons and portions. `apply_to_all` pushes the new setup onto the rows
@@ -705,6 +993,8 @@ def save_performance_session(
 
 	_validate_category(category)
 	_guard_writable(performance_date, standard, batch)
+	gender = _gender(gender)
+	group = None if is_multi_session(category) else _group(standard, group)
 
 	blocks = parse_syllabus(syllabus, subject, lessons, portions) or []
 	validate_syllabus(blocks, standard)
@@ -733,20 +1023,25 @@ def save_performance_session(
 	}
 
 	if multi:
-		existing = _get_session(date_obj, standard, batch, category, session_name) if session_name else None
+		existing = (
+			_get_session(date_obj, standard, batch, category, session_name, gender)
+			if session_name
+			else None
+		)
+		if existing and cint(existing.get("no_session")):
+			existing = None
 		name = existing.name if existing else None
-		_delete_no_session_row(date_obj, standard, batch, category)
+		if gender:
+			_lift_no_test_for(date_obj, standard, batch, category, gender)
+		else:
+			_delete_no_session_row(date_obj, standard, batch, category)
 	else:
-		name = _session_name(date_obj, standard, batch, category)
+		name = _session_name(date_obj, standard, batch, category, gender, group)
 
 	if name and frappe.db.exists("Student Performance Session", name):
 		doc = frappe.get_doc("Student Performance Session", name)
 	else:
-		doc = frappe.new_doc("Student Performance Session")
-		doc.date = date_obj
-		doc.standard = standard
-		doc.batch = batch
-		doc.category = category
+		doc = _new_session_doc(date_obj, standard, batch, category, gender, group)
 
 	old_key = doc.get("test_key")
 	doc.update(values)
@@ -769,6 +1064,21 @@ def save_performance_session(
 	}
 
 
+def _graded_rows(performance_date, standard, batch, category):
+	"""The day's graded rows of a batch, with each student's gender and group."""
+	return frappe.db.sql(
+		"""
+		SELECT t.name, s.gender, s.`group`
+		FROM `tabStudent Performance Tracker` t
+		INNER JOIN `tabStudent` s ON s.name = t.student
+		WHERE t.date = %(date)s AND t.category = %(category)s
+			AND t.standard = %(standard)s AND t.batch = %(batch)s
+		""",
+		{"date": getdate(performance_date), "category": category, "standard": standard, "batch": batch},
+		as_dict=True,
+	)
+
+
 def _apply_session_to_students(session):
 	"""Re-stamp today's already-graded rows with the batch setup.
 
@@ -780,15 +1090,17 @@ def _apply_session_to_students(session):
 	session_syllabus = doc_syllabus(session)
 
 	if is_multi_session(session.category):
-		filters = {"session": session.name}
+		names = frappe.get_all("Student Performance Tracker", filters={"session": session.name}, pluck="name")
 	else:
-		filters = {
-			"date": session.date,
-			"category": session.category,
-			"standard": session.standard,
-			"batch": session.batch,
-		}
-	names = frappe.get_all("Student Performance Tracker", filters=filters, pluck="name")
+		# A setup re-stamps only the rows of students it is the setup for: a
+		# Boys or a Business Maths setup leaves the other students alone, and
+		# the whole batch's leaves alone those with a setup of their own.
+		day = _day_scopes(session.date, session.standard, session.batch, session.category)
+		names = [
+			r.name
+			for r in _graded_rows(session.date, session.standard, session.batch, session.category)
+			if pick_scope(day, *_student_scope(session.standard, r.gender, r.group)) == session.name
+		]
 
 	for name in names:
 		doc = frappe.get_doc("Student Performance Tracker", name)
@@ -818,13 +1130,23 @@ def _apply_session_to_students(session):
 
 
 @frappe.whitelist()
-def set_no_session(standard, batch, category, performance_date, no_session=1, reason=None):
+def set_no_session(
+	standard, batch, category, performance_date, no_session=1, reason=None, gender=None, group=None
+):
 	"""Record that management planned no Study / Test for this batch on this date.
 
 	It is the counterpart of the per-student skip: one student being excused is a
 	skip, the whole batch never sitting it is a day that was never planned. The
 	flag lives on the same session row the setup does, so the day carries one
 	record either way.
+
+	`gender` (Boys / Girls) sets it for that gender only: 10th B1 Boys may have
+	no class on a day 10th B1 Girls do. Without it, it covers every gender that
+	has no row of its own for the day.
+
+	`group` (11th / 12th, not Test) sets it for one Group only: Business Maths
+	may have no Study on a day Computer Application does. With a gender too, it
+	is that gender of that group.
 	"""
 	if not frappe.has_permission("Student Performance Session", "create"):
 		frappe.throw("No permission to change the performance setup")
@@ -837,41 +1159,117 @@ def set_no_session(standard, batch, category, performance_date, no_session=1, re
 
 	date_obj = getdate(performance_date)
 	flag = cint(no_session)
+	gender = _gender(gender)
+	multi = is_multi_session(category)
+	if not multi:
+		return _set_no_session_scoped(
+			date_obj, standard, batch, category, flag, reason, gender, _group(standard, group)
+		)
+
+	# The genders this change speaks for. For a Test only a gender's own "No
+	# Test" counts as its own row; a Test it sits does not shield it.
+	if gender:
+		covered = [gender]
+	else:
+		own = _own_session_genders(date_obj, standard, batch, category, no_session_only=multi)
+		covered = [g for g in GENDERS if g not in own]
 
 	if flag:
 		# Results and "nothing was planned" cannot both be true for the day.
 		# Refusing is safer than deleting grades somebody already recorded.
-		graded = frappe.db.count(
-			"Student Performance Tracker",
-			{"date": date_obj, "category": category, "standard": standard, "batch": batch},
-		)
+		graded = _graded_count(date_obj, standard, batch, category, covered)
 		if graded:
+			hint = "" if gender else " To mark it for Boys or Girls only, pick the Gender first."
 			frappe.throw(
-				f"{graded} student(s) already have a {category} result on {date_obj}. "
-				"Clear those first.",
+				f"{graded} student(s) of {_scope_label(batch, gender)} already have a {category} "
+				f"result on {date_obj}. Clear those first.{hint}",
 				title=f"No {category} Not Set",
 			)
 
-	name = _session_name(date_obj, standard, batch, category)
+	name = _session_name(date_obj, standard, batch, category, gender)
 
-	if is_multi_session(category):
+	if multi:
 		if not flag:
-			# The "No Test" row carries nothing else, so undoing it removes it.
-			_delete_no_session_row(date_obj, standard, batch, category)
+			# The "No Test" row carries nothing else, so undoing it removes it —
+			# and a whole-batch one narrows to the gender still without a Test.
+			if gender:
+				_lift_no_test_for(date_obj, standard, batch, category, gender)
+			else:
+				_delete_no_session_row(date_obj, standard, batch, category)
 			return {"status": "success", "session": None}
-		# Nothing was graded (checked above), so the Tests set up for the day
-		# were never held — drop them along with the flag going up.
+		# Nothing was graded (checked above), so the Tests these genders were
+		# set to sit were never held — drop them along with the flag going up.
+		# A whole-batch Test stays when only one gender is marked: the other
+		# gender may still be sitting it.
 		for test in _list_tests(date_obj, standard, batch, category):
-			frappe.delete_doc("Student Performance Session", test.name)
+			if (test.gender in covered) or (not test.gender and not gender):
+				frappe.delete_doc("Student Performance Session", test.name)
 
 	if frappe.db.exists("Student Performance Session", name):
 		doc = frappe.get_doc("Student Performance Session", name)
 	else:
-		doc = frappe.new_doc("Student Performance Session")
-		doc.date = date_obj
-		doc.standard = standard
-		doc.batch = batch
-		doc.category = category
+		doc = _new_session_doc(date_obj, standard, batch, category, gender)
+
+	doc.no_session = flag
+	doc.no_session_reason = (reason or "").strip() if flag else None
+	doc.save()
+
+	return {"status": "success", "session": _session_payload(doc)}
+
+
+def _set_no_session_scoped(date_obj, standard, batch, category, flag, reason, gender, group):
+	""""No Study / No Class / No H.W" for the whole batch, one gender, one
+	Group, or one gender of one Group.
+
+	It covers the students this row becomes the most specific one for — so a
+	Business Maths "No Study" leaves Computer Application's Study alone."""
+	name = _session_name(date_obj, standard, batch, category, gender, group)
+	day = _day_scopes(date_obj, standard, batch, category)
+	label = _scope_label(batch, gender, group)
+
+	if flag:
+		# Results and "nothing was planned" cannot both be true for the day.
+		# Refusing is safer than deleting grades somebody already recorded.
+		with_row = {**day, (gender, group): name}
+		graded = sum(
+			1
+			for r in _graded_rows(date_obj, standard, batch, category)
+			if pick_scope(with_row, *_student_scope(standard, r.gender, r.group)) == name
+		)
+		if graded:
+			hint = ""
+			if not gender and not group:
+				hint = (
+					" If only some students had no "
+					f"{category}, pick their Gender or Group first and mark it for them only."
+				)
+			frappe.throw(
+				f"{graded} student(s) of {label} already have a {category} result on "
+				f"{date_obj}. Clear those first.{hint}",
+				title=f"No {category} Not Set",
+			)
+
+	if frappe.db.exists("Student Performance Session", name):
+		doc = frappe.get_doc("Student Performance Session", name)
+	else:
+		doc = _new_session_doc(date_obj, standard, batch, category, gender, group)
+
+	if not flag and (gender or group):
+		# Undone: a row with no setup of its own goes away, and these students
+		# follow the broader row again — unless that one says "No ..." too, in
+		# which case the row stays to say this part of the batch did have it.
+		parent = pick_scope({k: v for k, v in day.items() if k != (gender, group)}, gender, group)
+		parent_planned_nothing = parent and cint(
+			frappe.db.get_value("Student Performance Session", parent, "no_session")
+		)
+		holds_setup = has_syllabus(doc) or doc.total_marks or doc.total_questions
+		if not parent_planned_nothing and not holds_setup:
+			if not doc.is_new():
+				frappe.delete_doc("Student Performance Session", name)
+			return {
+				"status": "success",
+				"session": _get_session(date_obj, standard, batch, category, gender=gender, group=group),
+			}
 
 	doc.no_session = flag
 	doc.no_session_reason = (reason or "").strip() if flag else None
@@ -881,7 +1279,9 @@ def set_no_session(standard, batch, category, performance_date, no_session=1, re
 
 
 @frappe.whitelist()
-def clear_performance_session(standard, batch, category, performance_date, session_name=None):
+def clear_performance_session(
+	standard, batch, category, performance_date, session_name=None, gender=None, group=None
+):
 	"""Delete the batch setup for a day. The graded rows keep their own copy.
 
 	A Test with graded rows is refused instead — its rows are only findable
@@ -899,7 +1299,7 @@ def clear_performance_session(standard, batch, category, performance_date, sessi
 				title="Test Has Grades",
 			)
 	else:
-		name = _session_name(performance_date, standard, batch, category)
+		name = _session_name(performance_date, standard, batch, category, gender, _group(standard, group))
 	if name and frappe.db.exists("Student Performance Session", name):
 		frappe.delete_doc("Student Performance Session", name)
 
@@ -1071,7 +1471,7 @@ def save_student_performance(
 	stu = frappe.db.get_value(
 		"Student",
 		student,
-		["name", "standard", "current_batch", "attendance_batch", "attendance_batch_set"],
+		["name", "standard", "gender", "group", "current_batch", "attendance_batch", "attendance_batch_set"],
 		as_dict=True,
 	)
 	if not stu:
@@ -1089,7 +1489,9 @@ def save_student_performance(
 			title="Student Not Present",
 		)
 
-	session = _get_session(performance_date, standard, batch, category, session_name)
+	session = _get_session(
+		performance_date, standard, batch, category, session_name, stu.gender, stu.group
+	)
 	_guard_session_planned(session, category, performance_date)
 	_require_test(session, category)
 	cfg = category_config(category)
@@ -1177,7 +1579,7 @@ def clear_student_performance(
 	stu = frappe.db.get_value(
 		"Student",
 		student,
-		["name", "standard", "current_batch", "attendance_batch", "attendance_batch_set"],
+		["name", "standard", "gender", "group", "current_batch", "attendance_batch", "attendance_batch_set"],
 		as_dict=True,
 	)
 	if not stu:
@@ -1187,7 +1589,9 @@ def clear_student_performance(
 	batch = batch or _student_batch_on(stu, performance_date)
 	_guard_writable(performance_date, standard, batch)
 
-	session = _get_session(performance_date, standard, batch, category, session_name)
+	session = _get_session(
+		performance_date, standard, batch, category, session_name, stu.gender, stu.group
+	)
 	_require_test(session, category)
 	name = frappe.db.get_value(
 		"Student Performance Tracker",
@@ -1281,7 +1685,7 @@ def get_student_entry(
 	stu = frappe.db.get_value(
 		"Student",
 		student,
-		["name", "standard", "current_batch", "attendance_batch", "attendance_batch_set"],
+		["name", "standard", "gender", "group", "current_batch", "attendance_batch", "attendance_batch_set"],
 		as_dict=True,
 	)
 	if not stu:
@@ -1294,12 +1698,14 @@ def get_student_entry(
 	# and opens on the first unless one is picked.
 	tests = []
 	if is_multi_session(category):
-		tests = _list_tests(performance_date, standard, batch, category)
+		tests = _list_tests(performance_date, standard, batch, category, stu.gender)
 		if exclude_session:
 			tests = [t for t in tests if t.name != exclude_session]
 		if session_name not in {t.name for t in tests}:
 			session_name = tests[0].name if tests else None
-	session = _get_session(performance_date, standard, batch, category, session_name)
+	session = _get_session(
+		performance_date, standard, batch, category, session_name, stu.gender, stu.group
+	)
 
 	name = None
 	if session or not is_multi_session(category):
@@ -1476,9 +1882,22 @@ def save_bulk_performance(
 		)
 	)
 
-	session = _get_session(date_obj, standard, batch, category, session_name)
-	_guard_session_planned(session, category, date_obj)
-	_require_test(session, category)
+	# Boys and Girls, and the Groups of 11th / 12th, can follow different
+	# setups, so each is checked against its own before anyone is graded.
+	scopes = {
+		name: (gender or None, group or None)
+		for name, gender, group in frappe.get_all(
+			"Student",
+			filters={"name": ["in", students]},
+			fields=["name", "gender", "group"],
+			as_list=True,
+		)
+	}
+	sessions = {}
+	for scope in {scopes.get(st, (None, None)) for st in students if st in present}:
+		sessions[scope] = _get_session(date_obj, standard, batch, category, session_name, *scope)
+		_guard_session_planned(sessions[scope], category, date_obj)
+		_require_test(sessions[scope], category)
 	values = {
 		"result": result,
 		"marks_obtained": marks_obtained,
@@ -1491,6 +1910,7 @@ def save_bulk_performance(
 		if student not in present:
 			skipped_students.append(student)
 			continue
+		session = sessions[scopes.get(student, (None, None))]
 		_upsert_tracker(student, date_obj, category, session, values, standard, batch)
 		saved.append(student)
 

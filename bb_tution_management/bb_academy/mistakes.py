@@ -1,7 +1,8 @@
 """Student Mistake Records: the monthly follow-up a student's mistakes trigger.
 
 A "mistake" is one Student Performance Tracker row graded with a LOW_RESULT --
-Incomplete, Fail, Bad or Worst. Skipped is not a mistake: the teacher excused
+Incomplete, Fail, Bad or Worst (a Behaviour row counts once per reason ticked
+on it). Skipped is not a mistake: the teacher excused
 the student. The count is always derived from the tracker, never typed in, so
 correcting a wrongly graded test corrects the follow-up with it.
 
@@ -11,7 +12,7 @@ at 3:
       3     in any ONE category: call home, recording whom was spoken to, what, when and by whom
       5     in any ONE category (Test, Study or Behaviour -- not the total):
             parents informed, parents meet the staff, photo taken and uploaded
-      10+   Test / Study / Behaviour each reviewed separately for the month
+      10+   in any ONE category: Test / Study / Behaviour each reviewed separately for the month
 
 The record stays on the staff's list until it is closed, and closing is refused
 while any action its level demands is still missing. A mistake made after
@@ -106,14 +107,21 @@ def count_mistakes(student, date=None):
 	move = last_batch_change(student, first_day, last_day)
 	count_from = getdate(move.effective_date) if move else first_day
 
+	# A Behaviour entry can carry several reasons ticked on the same day (late,
+	# home work not done, talking in class); each reason is its own mistake.
+	# An entry with no reason still counts once.
 	rows = frappe.db.sql(
 		"""
-		SELECT category, COUNT(name) AS entries, MAX(date) AS last_date
-		FROM `tabStudent Performance Tracker`
-		WHERE student = %(student)s
-			AND date BETWEEN %(count_from)s AND %(last_day)s
-			AND result IN %(low_results)s
-		GROUP BY category
+		SELECT t.category, MAX(t.date) AS last_date,
+			SUM(GREATEST(1, (
+				SELECT COUNT(*) FROM `tabStudent Behaviour Reason Item` i
+				WHERE i.parent = t.name AND i.parenttype = 'Student Performance Tracker'
+			))) AS entries
+		FROM `tabStudent Performance Tracker` t
+		WHERE t.student = %(student)s
+			AND t.date BETWEEN %(count_from)s AND %(last_day)s
+			AND t.result IN %(low_results)s
+		GROUP BY t.category
 		""",
 		{
 			"student": student,
@@ -264,7 +272,7 @@ def sync_student_month(student, date=None):
 
 	# set_action_level() runs in validate(), but the category rows are built
 	# from the flag, so it has to be settled before they are laid out.
-	doc.category_review_required = 1 if total >= THRESHOLD_CATEGORY else 0
+	doc.category_review_required = 1 if worst_category >= THRESHOLD_CATEGORY else 0
 	_sync_category_rows(doc, tally["counts"])
 
 	if exists:
@@ -497,12 +505,14 @@ def _missed_steps(record):
 	"""Thresholds the count went past with their action never done -- e.g. the
 	call due at 3 that nobody made before the student reached 5. Same idea as
 	the "Missed call at" tags on Attendance Calls."""
-	count = cint(record.get("mistake_count"))
+	worst_category = max(
+		cint(record.get("test_count")), cint(record.get("study_count")), cint(record.get("behaviour_count"))
+	)
 	meeting_due = cint(record.get("meeting_required"))
 	missed = []
 	if meeting_due and not cint(record.get("call_done")):
 		missed.append({"from": THRESHOLD_CALL, "label": "Call", "kind": "call"})
-	if count >= THRESHOLD_CATEGORY and meeting_due and not cint(record.get("meeting_done")):
+	if worst_category >= THRESHOLD_CATEGORY and meeting_due and not cint(record.get("meeting_done")):
 		missed.append({"from": THRESHOLD_MEETING, "label": "Parent Meeting", "kind": "meeting"})
 	return missed
 
